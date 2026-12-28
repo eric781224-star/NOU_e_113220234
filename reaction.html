@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>反應力極速測試｜懷舊街機群島</title>
+  <style>
+    /* =========================================
+       1. 全螢幕沉浸感應舞台（對標射箭遊戲全螢幕 HUD 風格）
+       ========================================= */
+    :root {
+      --glass: rgba(11, 17, 34, 0.72);
+      --border: rgba(255, 255, 255, 0.22);
+      --blue: #38bdf8;
+      --cyan: #00f5d4;
+      --gold: #ffd166;
+      --text: #f8fafc;
+      --muted: rgba(241, 245, 249, 0.78);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 滿版全螢幕互動感應區 */
+    .stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background:
+        radial-gradient(circle at 50% 42%, #1d3560, #0a1428 72%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 96px 24px 128px;
+      gap: 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.12s ease;
+    }
+
+    .stage.state-waiting {
+      background: radial-gradient(circle at 50% 42%, #b91c1c, #69101a 75%);
+    }
+
+    .stage.state-ready {
+      background: radial-gradient(circle at 50% 42%, #16c784, #087a4a 75%);
+    }
+
+    .stage.state-early {
+      background: radial-gradient(circle at 50% 42%, #b45309, #6b2f06 75%);
+    }
+
+    .stage-icon {
+      width: 78px;
+      height: 78px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      display: grid;
+      place-items: center;
+      font-size: 2.3rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .pad-title {
+      font-size: clamp(2.1rem, 7vw, 4.1rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
+    }
+
+    .pad-sub {
+      font-size: clamp(0.96rem, 2.4vw, 1.2rem);
+      color: rgba(255, 255, 255, 0.9);
+      max-width: 520px;
+      line-height: 1.6;
+    }
+
+    /* =========================================
+       2. 頂部左右懸浮 HUD（對標老師射箭遊戲版面）
+       ========================================= */
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-left h1 {
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+    }
+
+    .nav-link, .pill-btn {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .nav-link:hover, .pill-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hud-stat { text-align: center; min-width: 68px; }
+    .hud-stat .lbl { font-size: 0.72rem; color: var(--muted); }
+    .hud-stat .val { font-size: 1.15rem; font-weight: 900; color: var(--cyan); }
+    .hud-stat .val.gold { color: var(--gold); }
+
+    /* =========================================
+       3. 底部懸浮 5 回合紀錄條與控制按鈕
+       ========================================= */
+    .hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(680px, calc(100vw - 24px));
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 14px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .chips {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(56px, 1fr));
+      gap: 6px;
+      flex: 1;
+    }
+
+    .chip {
+      min-height: 38px;
+      border-radius: 10px;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      display: grid;
+      place-items: center;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .chip.filled {
+      border-style: solid;
+      border-color: var(--blue);
+      background: rgba(56, 189, 248, 0.2);
+      color: #fff;
+    }
+
+    .bottom-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* =========================================
+       4. 手機版面（<= 768px）
+       ========================================= */
+    @media (max-width: 768px) {
+      .hud-top {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .hud-card { padding: 8px 10px; border-radius: 14px; }
+      .hud-left { justify-content: space-between; }
+      .hud-left h1 { font-size: 0.94rem; }
+
+      .hud-stats {
+        justify-content: space-around;
+        gap: 6px;
+      }
+
+      .hud-stat { min-width: auto; }
+      .hud-stat .val { font-size: 1rem; }
+
+      .hud-bottom {
+        bottom: 10px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 10px;
+      }
+
+      .chips { grid-template-columns: repeat(5, 1fr); gap: 4px; }
+      .chip { font-size: 0.72rem; min-height: 34px; }
+      .bottom-btns { justify-content: space-between; }
+      .bottom-btns .pill-btn { flex: 1; justify-content: center; }
+
+      .stage { padding: 148px 16px 132px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 頂部左右懸浮 HUD -->
+  <header class="hud-top">
+    <div class="hud-card hud-left">
+      <a class="nav-link" href="index.html">← 大廳</a>
+      <h1>反應力極速測試</h1>
+      <button class="pill-btn" id="sound-btn" type="button" aria-pressed="true">音效：開</button>
+    </div>
+
+    <div class="hud-card hud-stats" aria-label="測驗成績">
+      <div class="hud-stat">
+        <div class="lbl">最新</div>
+        <div class="val" id="last-ms">—</div>
+      </div>
+      <div class="hud-stat">
+        <div class="lbl">平均</div>
+        <div class="val" id="avg-ms">—</div>
+      </div>
+      <div class="hud-stat">
+        <div class="lbl">歷史最快</div>
+        <div class="val gold" id="best-ms">—</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 全螢幕感應舞台 -->
+  <button class="stage" id="pad" type="button" aria-live="polite">
+    <div class="stage-icon" id="pad-icon" aria-hidden="true">⚡</div>
+    <span class="pad-title" id="pad-title">點擊畫面開始測驗</span>
+    <span class="pad-sub" id="pad-sub">畫面轉為紅色代表預備，一旦變成綠色立刻點擊螢幕任何位置！</span>
+  </button>
+
+  <!-- 底部懸浮 5 回合紀錄條 -->
+  <footer class="hud-bottom">
+    <div class="chips" id="chips" aria-label="本輪 5 次紀錄"></div>
+    <div class="bottom-btns">
+      <button class="pill-btn" id="reset-round-btn" type="button">重測本輪</button>
+      <button class="pill-btn" id="clear-best-btn" type="button">清除最快</button>
+    </div>
+  </footer>
+
+  <script>
+    const BEST_KEY = "neon_reaction_best_v1";
+    const MAX_ROUNDS = 5;
+
+    const pad = document.getElementById("pad");
+    const padIcon = document.getElementById("pad-icon");
+    const padTitle = document.getElementById("pad-title");
+    const padSub = document.getElementById("pad-sub");
+    const lastMsEl = document.getElementById("last-ms");
+    const avgMsEl = document.getElementById("avg-ms");
+    const bestMsEl = document.getElementById("best-ms");
+    const chipsEl = document.getElementById("chips");
+    const soundBtn = document.getElementById("sound-btn");
+
+    let state = "idle";
+    let timerId = null;
+    let startTime = 0;
+    let records = [];
+    let bestMs = loadBest();
+    let soundOn = true;
+    let audioCtx = null;
+
+    function loadBest() {
+      try {
+        const val = Number.parseInt(localStorage.getItem(BEST_KEY) || "", 10);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      } catch { return null; }
+    }
+
+    function saveBest(val) {
+      try { localStorage.setItem(BEST_KEY, String(val)); } catch {}
+    }
+
+    function playTone(freq, dur, type = "sine") {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    function getRank(ms) {
+      if (ms < 200) return "閃電反射！";
+      if (ms < 260) return "職業級反應！";
+      if (ms < 330) return "表現相當不錯！";
+      return "再接再厲！";
+    }
+
+    function renderChips() {
+      chipsEl.innerHTML = "";
+      for (let i = 0; i < MAX_ROUNDS; i++) {
+        const div = document.createElement("div");
+        if (i < records.length) {
+          div.className = "chip filled";
+          div.textContent = `${records[i]}ms`;
+        } else {
+          div.className = "chip";
+          div.textContent = `#${i + 1}`;
+        }
+        chipsEl.appendChild(div);
+      }
+    }
+
+    function renderStats() {
+      const last = records.length > 0 ? records[records.length - 1] : null;
+      lastMsEl.textContent = last === null ? "—" : `${last} ms`;
+      avgMsEl.textContent = records.length > 0
+        ? `${Math.round(records.reduce((s, n) => s + n, 0) / records.length)} ms`
+        : "—";
+      bestMsEl.textContent = bestMs === null ? "—" : `${bestMs} ms`;
+    }
+
+    function setPadState(newState, icon, title, sub) {
+      state = newState;
+      pad.className = "stage";
+      if (newState === "waiting") pad.classList.add("state-waiting");
+      if (newState === "ready") pad.classList.add("state-ready");
+      if (newState === "early") pad.classList.add("state-early");
+      padIcon.textContent = icon;
+      padTitle.textContent = title;
+      padSub.textContent = sub;
+    }
+
+    function startWaiting() {
+      clearTimeout(timerId);
+      setPadState("waiting", "✋", "等待變綠…", "先別按！眼睛盯著畫面等綠色出現");
+      const delay = 1400 + Math.random() * 2600;
+      timerId = setTimeout(() => {
+        startTime = performance.now();
+        playTone(760, 0.08, "triangle");
+        setPadState("ready", "⚡", "現在點擊！", "越快越好！");
+      }, delay);
+    }
+
+    pad.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (state === "idle" || state === "early" || state === "result") { startWaiting(); return; }
+      if (state === "summary") { records = []; renderChips(); renderStats(); startWaiting(); return; }
+      if (state === "waiting") {
+        clearTimeout(timerId);
+        playTone(190, 0.2, "sawtooth");
+        setPadState("early", "⚠️", "太早按了！", "還沒變綠喔，點擊畫面重新進行這次測試");
+        return;
+      }
+      if (state === "ready") {
+        const ms = Math.max(1, Math.round(performance.now() - startTime));
+        records.push(ms);
+        playTone(620, 0.08, "triangle");
+        if (bestMs === null || ms < bestMs) { bestMs = ms; saveBest(bestMs); }
+        renderChips(); renderStats();
+        if (records.length >= MAX_ROUNDS) {
+          const avg = Math.round(records.reduce((s, n) => s + n, 0) / records.length);
+          setPadState("summary", "🏆", `平均 ${avg} ms`, `${getRank(avg)} 點擊畫面開始全新 5 回合`);
+        } else {
+          setPadState("result", "✓", `${ms} ms`, `${getRank(ms)} 點擊繼續第 ${records.length + 1} / ${MAX_ROUNDS} 次`);
+        }
+      }
+    });
+
+    document.getElementById("reset-round-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      clearTimeout(timerId);
+      records = []; renderChips(); renderStats();
+      setPadState("idle", "⚡", "點擊畫面開始測驗", "畫面轉為紅色代表預備，一旦變成綠色立刻點擊螢幕任何位置！");
+    });
+
+    document.getElementById("clear-best-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (bestMs === null) return;
+      if (window.confirm("確定要清除歷史最快成績紀錄嗎？")) {
+        bestMs = null;
+        try { localStorage.removeItem(BEST_KEY); } catch {}
+        renderStats();
+      }
+    });
+
+    soundBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? "音效：開" : "音效：關";
+      soundBtn.setAttribute("aria-pressed", String(soundOn));
+    });
+
+    renderChips();
+    renderStats();
+  </script>
+</body>
+</html>

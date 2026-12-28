@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>復古電玩積木廣場｜3D 互動遊戲廳</title>
+  <style>
+    /* =========================================
+       1. 主題配色變數（任天堂亮彩 / 復古夕陽 / 電競霓虹）
+       ========================================= */
+    :root {
+      --bg-fallback: #e8f1ff;
+      --glass: rgba(255, 255, 255, 0.84);
+      --glass-strong: rgba(255, 255, 255, 0.96);
+      --border: rgba(15, 23, 42, 0.1);
+      --text: #111827;
+      --muted: #4b5563;
+      --shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
+      --pill-hover: rgba(15, 23, 42, 0.06);
+      --active-bg: #ef4444;
+      --active-text: #ffffff;
+    }
+
+    body[data-theme="sunset"] {
+      --bg-fallback: #2a103b;
+      --glass: rgba(34, 14, 52, 0.8);
+      --glass-strong: rgba(34, 14, 52, 0.95);
+      --border: rgba(251, 146, 60, 0.45);
+      --text: #fff7ed;
+      --muted: #fdba74;
+      --shadow: 0 16px 38px rgba(24, 6, 38, 0.5);
+      --pill-hover: rgba(251, 146, 60, 0.18);
+      --active-bg: #f97316;
+      --active-text: #ffffff;
+    }
+
+    body[data-theme="neon"] {
+      --bg-fallback: #090d1f;
+      --glass: rgba(12, 18, 40, 0.82);
+      --glass-strong: rgba(12, 18, 40, 0.95);
+      --border: rgba(56, 189, 248, 0.36);
+      --text: #f1f5f9;
+      --muted: #93c5fd;
+      --shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+      --pill-hover: rgba(56, 189, 248, 0.16);
+      --active-bg: #00f5d4;
+      --active-text: #04131c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-fallback);
+      color: var(--text);
+      font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* =========================================
+       2. 3D 機台浮動標籤
+       ========================================= */
+    #label-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .booth-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px 6px 8px;
+      border-radius: 12px;
+      background: var(--glass-strong);
+      border: 2px solid var(--accent, #ef4444);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .booth-label .tag-num {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--accent, #ef4444);
+      color: #ffffff;
+      font-size: 0.7rem;
+      font-weight: 900;
+      font-family: ui-monospace, monospace;
+    }
+
+    .booth-label:hover,
+    .booth-label.active {
+      transform: translate(-50%, -115%) scale(1.07);
+      box-shadow: 0 12px 26px rgba(15, 23, 42, 0.28), 0 0 0 3px color-mix(in srgb, var(--accent, #ef4444) 28%, transparent);
+    }
+
+    #loading-banner {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 50;
+      padding: 18px 28px;
+      border-radius: 18px;
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      text-align: center;
+      font-size: 0.94rem;
+      font-weight: 700;
+      line-height: 1.6;
+    }
+
+    /* =========================================
+       3. 頂部工具列（純訪客瀏覽版）
+       ========================================= */
+    .top-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud-box {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 15px;
+      border-radius: 16px;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 1.02rem;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      line-height: 1.2;
+    }
+
+    .brand-text p {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.25;
+      font-weight: 600;
+    }
+
+    .controls-cluster {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg-box { padding: 5px; gap: 4px; }
+
+    .pill-btn {
+      min-height: 34px;
+      padding: 5px 12px;
+      border-radius: 11px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .pill-btn:hover { background: var(--pill-hover); }
+    .pill-btn:active { transform: scale(0.96); }
+    .pill-btn.active { background: var(--active-bg); color: var(--active-text); }
+
+    /* =========================================
+       4. 電腦網頁版版面（> 768px）
+       ========================================= */
+    .desktop-hint {
+      position: fixed;
+      left: 16px;
+      bottom: 18px;
+      z-index: 18;
+      padding: 7px 14px;
+      border-radius: 12px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .mobile-hint { display: none; }
+
+    .quick-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 18px;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+      max-width: calc(100vw - 24px);
+    }
+
+    .dock-btn {
+      min-height: 42px;
+      padding: 6px 14px 6px 8px;
+      border-radius: 13px;
+      border: 1.5px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .dock-btn .dock-badge {
+      padding: 3px 7px;
+      border-radius: 8px;
+      background: var(--accent, #ef4444);
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 900;
+      font-family: ui-monospace, monospace;
+    }
+
+    .dock-btn:hover { background: var(--pill-hover); }
+    .dock-btn.active {
+      border-color: var(--accent, #ef4444);
+      background: color-mix(in srgb, var(--accent, #ef4444) 15%, transparent);
+    }
+
+    /* 遊戲介紹卡（電腦版：右側停靠面板） */
+    .info-panel {
+      position: fixed;
+      top: 86px;
+      right: 16px;
+      width: 330px;
+      z-index: 25;
+      border-radius: 22px;
+      overflow: hidden;
+      background: var(--glass-strong);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+
+    .info-panel.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+
+    .panel-banner {
+      padding: 18px 20px 16px;
+      background: linear-gradient(135deg, var(--accent, #ef4444), color-mix(in srgb, var(--accent, #ef4444) 60%, #111827));
+      color: #ffffff;
+    }
+
+    .panel-handle { display: none; }
+
+    .panel-banner-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .panel-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+      margin-bottom: 6px;
+      font-family: ui-monospace, monospace;
+      letter-spacing: 0.6px;
+    }
+
+    .panel-title { font-size: 1.35rem; font-weight: 900; letter-spacing: 0.4px; }
+
+    .close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(0, 0, 0, 0.2);
+      color: #ffffff;
+      font-size: 0.96rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .close-btn:hover { background: rgba(0, 0, 0, 0.35); }
+
+    .panel-body { padding: 18px 20px 20px; }
+
+    .panel-desc {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.65;
+      margin-bottom: 14px;
+    }
+
+    .panel-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .feature-chip {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--pill-hover);
+    }
+
+    .panel-actions { display: grid; gap: 8px; }
+
+    .cta-link {
+      min-height: 48px;
+      border-radius: 13px;
+      text-decoration: none;
+      background: var(--accent, #ef4444);
+      color: #ffffff;
+      font-size: 0.96rem;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-bottom: 4px solid color-mix(in srgb, var(--accent, #ef4444) 62%, #000000);
+      box-shadow: 0 8px 20px color-mix(in srgb, var(--accent, #ef4444) 35%, transparent);
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+
+    .cta-link:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    .cta-link:active { transform: translateY(2px); }
+
+    .secondary-btn {
+      min-height: 40px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover { background: var(--pill-hover); color: var(--text); }
+
+    /* =========================================
+       5. 清單卡片模式 / 離線備援
+       ========================================= */
+    #list-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 32;
+      background: rgba(15, 23, 42, 0.76);
+      backdrop-filter: blur(18px);
+      overflow-y: auto;
+      padding: 88px 20px 40px;
+      display: none;
+    }
+
+    body[data-theme="toy"] #list-overlay { background: rgba(232, 241, 255, 0.9); }
+    #list-overlay.open { display: block; }
+
+    .list-wrap { max-width: 920px; margin: 0 auto; }
+    .list-notice { text-align: center; font-size: 0.88rem; font-weight: 700; color: var(--muted); margin-bottom: 18px; }
+    .list-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+
+    .list-card {
+      text-decoration: none;
+      color: inherit;
+      background: var(--glass-strong);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      transition: transform 0.18s ease;
+    }
+
+    .list-card:hover { transform: translateY(-4px); }
+
+    .list-card-head {
+      padding: 16px 18px;
+      background: linear-gradient(135deg, var(--accent, #ef4444), color-mix(in srgb, var(--accent, #ef4444) 60%, #111827));
+      color: #ffffff;
+    }
+
+    .list-card-head h2 { font-size: 1.2rem; font-weight: 900; }
+
+    .list-card-body {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 12px;
+    }
+
+    .list-card-body p { font-size: 0.88rem; color: var(--muted); line-height: 1.6; flex: 1; }
+
+    .list-enter {
+      min-height: 44px;
+      border-radius: 12px;
+      background: var(--accent, #ef4444);
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+    }
+
+    /* =========================================
+       6. 手機版版面（<= 768px）
+       ========================================= */
+    @media (max-width: 768px) {
+      .top-bar {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      .hud-box { padding: 5px 10px; gap: 7px; border-radius: 13px; }
+      .brand-icon { width: 28px; height: 28px; border-radius: 8px; }
+      .brand-text p { display: none; }
+      .brand-text h1 { font-size: 0.9rem; white-space: nowrap; }
+
+      .controls-cluster { flex-wrap: wrap; justify-content: center; gap: 6px; }
+      .seg-box { padding: 3px; gap: 2px; }
+      .pill-btn { min-height: 30px; padding: 4px 8px; font-size: 0.74rem; border-radius: 9px; }
+
+      .desktop-hint { display: none; }
+
+      .mobile-hint {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 10px;
+        background: var(--glass);
+        border: 1px solid var(--border);
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--muted);
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      .booth-label { font-size: 0.74rem; padding: 4px 9px 4px 6px; border-radius: 10px; }
+
+      .quick-dock {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        transform: none;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        border-radius: 18px;
+        padding: 7px;
+        gap: 6px;
+      }
+
+      .dock-btn {
+        min-height: 46px;
+        justify-content: flex-start;
+        border-radius: 12px;
+        padding: 6px 9px;
+        font-size: 0.82rem;
+        background: var(--pill-hover);
+        border-color: var(--border);
+      }
+
+      .info-panel {
+        top: auto;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        width: auto;
+        border-radius: 24px;
+        transform: translateY(calc(100% + 30px));
+        z-index: 28;
+      }
+
+      .info-panel.open { transform: translateY(0); }
+
+      .panel-handle {
+        display: block;
+        width: 44px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.55);
+        margin: 0 auto 10px;
+      }
+
+      .panel-banner { padding: 10px 18px 14px; }
+      .panel-body { padding: 14px 18px 18px; }
+      .list-grid { grid-template-columns: 1fr; }
+      #list-overlay { padding: 112px 12px 24px; }
+    }
+  </style>
+</head>
+<body data-theme="sunset">
+  <div id="canvas-container" aria-label="3D 復古電玩積木廣場"></div>
+  <div id="label-layer"></div>
+
+  <div id="loading-banner">
+    正在組裝 3D 復古電玩積木廣場…<br>
+    <span style="font-size:0.78rem;opacity:0.74;font-weight:500;">若處於離線環境，將自動切換為卡片清單模式</span>
+  </div>
+
+  <!-- 頂部控制列（純訪客瀏覽版） -->
+  <header class="top-bar">
+    <div class="hud-box">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="6" width="18" height="12" rx="4" stroke="#fff" stroke-width="2.2"/>
+          <path d="M8.5 9.5v5M6 12h5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="15.5" cy="11" r="1.3" fill="#fff"/>
+          <circle cx="17.8" cy="13.2" r="1.3" fill="#fff"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>復古電玩積木廣場</h1>
+        <p>立體微縮電玩桌 · 點選 4 座街機展區開玩</p>
+      </div>
+    </div>
+
+    <div class="controls-cluster">
+      <div class="hud-box seg-box" role="group" aria-label="畫風光影切換">
+        <button class="pill-btn" type="button" data-theme="toy">亮彩積木</button>
+        <button class="pill-btn active" type="button" data-theme="sunset">復古夕陽</button>
+        <button class="pill-btn" type="button" data-theme="neon">電競霓虹</button>
+      </div>
+
+      <div class="hud-box seg-box" aria-label="視角與清單">
+        <button class="pill-btn" id="btn-overview" type="button">全景</button>
+        <button class="pill-btn" id="btn-list" type="button">清單</button>
+      </div>
+    </div>
+
+    <div class="mobile-hint">手機版：單指旋轉 · 雙指縮放 · 點選機台或下方按鈕</div>
+  </header>
+
+  <div class="desktop-hint">電腦版：左鍵拖曳旋轉 · 滾輪縮放 · 點擊任一 3D 機台展區進入遊戲</div>
+
+  <nav class="quick-dock" id="quick-dock" aria-label="遊戲機台快速切換"></nav>
+
+  <aside class="info-panel" id="info-panel" aria-live="polite">
+    <div class="panel-banner">
+      <div class="panel-handle" aria-hidden="true"></div>
+      <div class="panel-banner-row">
+        <div>
+          <span class="panel-tag" id="panel-tag">STAGE 01</span>
+          <h2 class="panel-title" id="panel-title">選擇機台</h2>
+        </div>
+        <button class="close-btn" id="btn-close-panel" type="button" aria-label="關閉">✕</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <p class="panel-desc" id="panel-desc"></p>
+      <div class="panel-features" id="panel-features"></div>
+      <div class="panel-actions">
+        <a class="cta-link" id="panel-play" href="snake.html">PRESS START · 進入遊戲 →</a>
+        <button class="secondary-btn" id="btn-back-overview" type="button">返回廣場全景</button>
+      </div>
+    </div>
+  </aside>
+
+  <section id="list-overlay" aria-label="街機遊戲清單">
+    <div class="list-wrap">
+      <p class="list-notice" id="list-notice">所有遊戲皆為單一 HTML 檔案，點擊即可直接開始遊玩。</p>
+      <div class="list-grid" id="list-grid"></div>
+    </div>
+  </section>
+
+  <!-- Three.js 與 OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    /* =========================================
+       1. 4 座街機展區設定（微縮電玩桌四角配置，全相對路徑）
+       ========================================= */
+    const BOOTHS = [
+      {
+        id: "snake",
+        code: "01",
+        name: "霓虹貪食蛇機台",
+        shortName: "霓虹貪食蛇",
+        tag: "STAGE 01 · 動作",
+        url: "snake.html",
+        accent: "#10b981",
+        pos: { x: -5.4, z: -4.4 },
+        desc: "經典街機立櫃再升級！支援 3 段速度切換、穿牆模式、空白鍵暫停、限時金色獎勵球、手機滑動手勢與最高分自動保存。",
+        features: ["3 段速度", "穿牆模式", "最高分存檔", "電腦雙欄 / 手機鍵"]
+      },
+      {
+        id: "tictactoe",
+        code: "02",
+        name: "井字棋對戰桌",
+        shortName: "井字棋對決",
+        tag: "STAGE 02 · 策略",
+        url: "tictactoe.html",
+        accent: "#ec4899",
+        pos: { x: 5.4, z: -4.4 },
+        desc: "復古雙人圓桌街機！支援「雙人輪流」與「挑戰 AI（一般／不敗 Minimax 演算法）」，自動統計勝負平手戰績。",
+        features: ["雙人對戰", "不敗 AI", "戰績統計", "音效開關"]
+      },
+      {
+        id: "guess1a2b",
+        code: "03",
+        name: "1A2B 密碼金庫台",
+        shortName: "1A2B 推理",
+        tag: "STAGE 03 · 推理",
+        url: "guess1a2b.html",
+        accent: "#f59e0b",
+        pos: { x: -5.4, z: 4.8 },
+        desc: "破解 4 位不重複神祕密碼！內建完整輸入防呆、右側大畫面推理紀錄終端、偷看 1 碼提示與最少次數紀錄。",
+        features: ["嚴格防呆", "紀錄終端", "提示線索", "最佳次數"]
+      },
+      {
+        id: "reaction",
+        code: "04",
+        name: "極速反應起跑台",
+        shortName: "反應力測試",
+        tag: "STAGE 04 · 反射",
+        url: "reaction.html",
+        accent: "#0ea5e9",
+        pos: { x: 5.4, z: 4.8 },
+        desc: "全螢幕紅綠燈起跑感應舞台！測試你的毫秒級神經反射，內建防偷跑機制、5 回合平均與歷史最快紀錄。",
+        features: ["全螢幕感應", "毫秒計時", "防偷跑", "5 回合平均"]
+      }
+    ];
+
+    const loadingBanner = document.getElementById("loading-banner");
+    const labelLayer = document.getElementById("label-layer");
+    const quickDock = document.getElementById("quick-dock");
+    const infoPanel = document.getElementById("info-panel");
+    const panelTag = document.getElementById("panel-tag");
+    const panelTitle = document.getElementById("panel-title");
+    const panelDesc = document.getElementById("panel-desc");
+    const panelFeatures = document.getElementById("panel-features");
+    const panelPlay = document.getElementById("panel-play");
+    const btnOverview = document.getElementById("btn-overview");
+    const btnList = document.getElementById("btn-list");
+    const btnClosePanel = document.getElementById("btn-close-panel");
+    const btnBackOverview = document.getElementById("btn-back-overview");
+    const listOverlay = document.getElementById("list-overlay");
+    const listGrid = document.getElementById("list-grid");
+    const listNotice = document.getElementById("list-notice");
+
+    let activeId = null;
+    let currentTheme = "sunset";
+    let listOpen = false;
+    let selectBooth = (id) => {
+      const b = BOOTHS.find(x => x.id === id);
+      if (b) openInfoPanel(b);
+    };
+    let focusOverviewFn = null;
+    let applyThemeFn = null;
+
+    function buildUI() {
+      BOOTHS.forEach((b) => {
+        const dockBtn = document.createElement("button");
+        dockBtn.type = "button";
+        dockBtn.className = "dock-btn";
+        dockBtn.dataset.id = b.id;
+        dockBtn.style.setProperty("--accent", b.accent);
+        dockBtn.innerHTML = `<span class="dock-badge">${b.code}</span><span>${b.shortName}</span>`;
+        dockBtn.addEventListener("click", () => selectBooth(b.id));
+        quickDock.appendChild(dockBtn);
+
+        const card = document.createElement("a");
+        card.className = "list-card";
+        card.href = b.url;
+        card.style.setProperty("--accent", b.accent);
+        card.innerHTML = `
+          <div class="list-card-head">
+            <span class="panel-tag">${b.tag}</span>
+            <h2>${b.name}</h2>
+          </div>
+          <div class="list-card-body">
+            <p>${b.desc}</p>
+            <span class="list-enter"><span>PRESS START</span><span>→</span></span>
+          </div>
+        `;
+        listGrid.appendChild(card);
+      });
+    }
+
+    function openInfoPanel(b) {
+      infoPanel.style.setProperty("--accent", b.accent);
+      panelTag.textContent = b.tag;
+      panelTitle.textContent = b.name;
+      panelDesc.textContent = b.desc;
+      panelPlay.href = b.url;
+      panelFeatures.innerHTML = "";
+      b.features.forEach((f) => {
+        const s = document.createElement("span");
+        s.className = "feature-chip";
+        s.textContent = f;
+        panelFeatures.appendChild(s);
+      });
+      infoPanel.classList.add("open");
+      updateActive(b.id);
+    }
+
+    function closeInfoPanel() {
+      infoPanel.classList.remove("open");
+      activeId = null;
+      updateActive(null);
+    }
+
+    function updateActive(id) {
+      document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.id === id));
+      document.querySelectorAll(".booth-label").forEach(l => l.classList.toggle("active", l.dataset.id === id));
+    }
+
+    function toggleList(force) {
+      listOpen = typeof force === "boolean" ? force : !listOpen;
+      listOverlay.classList.toggle("open", listOpen);
+      btnList.classList.toggle("active", listOpen);
+      btnList.textContent = listOpen ? "返回3D" : "清單";
+    }
+
+    document.querySelectorAll("button[data-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentTheme = btn.dataset.theme;
+        document.body.dataset.theme = currentTheme;
+        document.querySelectorAll("button[data-theme]").forEach(b => b.classList.toggle("active", b === btn));
+        if (applyThemeFn) applyThemeFn(currentTheme);
+      });
+    });
+
+    btnList.addEventListener("click", () => toggleList());
+    btnClosePanel.addEventListener("click", () => { closeInfoPanel(); if (focusOverviewFn) focusOverviewFn(); });
+    btnBackOverview.addEventListener("click", () => { closeInfoPanel(); if (focusOverviewFn) focusOverviewFn(); });
+    btnOverview.addEventListener("click", () => { if (listOpen) toggleList(false); closeInfoPanel(); if (focusOverviewFn) focusOverviewFn(); });
+
+    buildUI();
+
+    function enableFallback(msg) {
+      loadingBanner.style.display = "none";
+      listNotice.textContent = msg;
+      btnList.style.display = "none";
+      btnOverview.style.display = "none";
+      toggleList(true);
+    }
+
+    if (typeof THREE === "undefined" || typeof THREE.OrbitControls === "undefined") {
+      enableFallback("目前無法載入 3D 引擎（可能處於離線狀態），已自動切換為卡片清單模式。");
+    } else {
+      try {
+        initDiorama();
+      } catch (err) {
+        console.error("3D 電玩積木廣場初始化失敗：", err);
+        enableFallback("此瀏覽器暫不支援 WebGL 3D 畫面，已自動切換為卡片清單模式。");
+      }
+    }
+
+    /* =========================================
+       2. 原創 3D「微縮積木電玩廣場（Diorama Tabletop）」
+       - 告別傳統海洋島嶼，改採立體任天堂卡匣主機底座＋4 大街機展區
+       ========================================= */
+    function initDiorama() {
+      const container = document.getElementById("canvas-container");
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0xdbeafe, 0.008);
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 240);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2 - 0.06;
+      controls.minPolarAngle = 0.22;
+      controls.minDistance = 8;
+      controls.maxDistance = 68;
+
+      function getOverviewPose() {
+        const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+        const isMobilePortrait = window.innerWidth <= 768 && aspect < 0.9;
+        camera.fov = isMobilePortrait ? 50 : 42;
+        camera.updateProjectionMatrix();
+        if (isMobilePortrait) {
+          const dist = Math.min(54, Math.max(34, 10.6 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect)));
+          return {
+            pos: new THREE.Vector3(dist * 0.42, dist * 0.62, dist * 0.78),
+            target: new THREE.Vector3(0, 1.2, 0.4)
+          };
+        }
+        return {
+          pos: new THREE.Vector3(12.5, 16.5, 19.5),
+          target: new THREE.Vector3(0, 1.3, 0.2)
+        };
+      }
+
+      const initPose = getOverviewPose();
+      camera.position.copy(initPose.pos);
+      controls.target.copy(initPose.target);
+
+      const camAnim = { active: false, goalPos: initPose.pos.clone(), goalTarget: initPose.target.clone() };
+
+      /* 全部共享陣列統一置頂宣告 */
+      const clickableMeshes = [];
+      const animatedProps = [];
+      const glowRegistries = [];
+      const boothLabels = [];
+      const trafficLights = [];
+      const floatIcons = [];
+      const nightPointLights = [];
+
+      function regGlow(mat, hex, toyI, sunsetI, neonI) {
+        glowRegistries.push({ mat, hex, toy: toyI, sunset: sunsetI, neon: neonI });
+      }
+
+      /* 漸層工作室天空球頂 */
+      const skyCanvas = document.createElement("canvas");
+      skyCanvas.width = 4;
+      skyCanvas.height = 256;
+      const skyCtx = skyCanvas.getContext("2d");
+      const skyTex = new THREE.CanvasTexture(skyCanvas);
+      const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(140, 24, 16),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })
+      );
+      scene.add(skyDome);
+
+      function paintSky(stops) {
+        const g = skyCtx.createLinearGradient(0, 0, 0, 256);
+        stops.forEach(([p, c]) => g.addColorStop(p, c));
+        skyCtx.fillStyle = g;
+        skyCtx.fillRect(0, 0, 4, 256);
+        skyTex.needsUpdate = true;
+      }
+
+      /* 復古夕陽大圓盤（夕陽模式顯示） */
+      const retroSun = new THREE.Mesh(
+        new THREE.CircleGeometry(14, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfb923c, fog: false })
+      );
+      retroSun.position.set(-18, 12, -55);
+      retroSun.lookAt(0, 6, 0);
+      retroSun.visible = false;
+      scene.add(retroSun);
+
+      /* 星空與像素光點（夕陽/霓虹顯示） */
+      const starGeo = new THREE.BufferGeometry();
+      const sArr = new Float32Array(220 * 3);
+      for (let i = 0; i < 220; i++) {
+        sArr[i * 3] = (Math.random() - 0.5) * 120;
+        sArr[i * 3 + 1] = 8 + Math.random() * 44;
+        sArr[i * 3 + 2] = (Math.random() - 0.5) * 120;
+      }
+      starGeo.setAttribute("position", new THREE.BufferAttribute(sArr, 3));
+      const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.45, transparent: true, opacity: 0.85 }));
+      scene.add(stars);
+
+      /* 光源 */
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.95);
+      scene.add(hemiLight);
+
+      const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+      mainLight.position.set(18, 30, 22);
+      mainLight.castShadow = true;
+      mainLight.shadow.mapSize.set(2048, 2048);
+      mainLight.shadow.camera.near = 4;
+      mainLight.shadow.camera.far = 90;
+      const sc = 22;
+      mainLight.shadow.camera.left = -sc;
+      mainLight.shadow.camera.right = sc;
+      mainLight.shadow.camera.top = sc;
+      mainLight.shadow.camera.bottom = -sc;
+      mainLight.shadow.bias = -0.0005;
+      scene.add(mainLight);
+
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+      fillLight.position.set(-18, 12, -16);
+      scene.add(fillLight);
+
+      /* 底部空間延伸復古透視網格（極簡懸浮感，不當成海洋） */
+      const spaceGrid = new THREE.GridHelper(110, 44, 0x94a3b8, 0xcbd5e1);
+      spaceGrid.position.y = -2.8;
+      spaceGrid.material.transparent = true;
+      spaceGrid.material.opacity = 0.28;
+      scene.add(spaceGrid);
+
+      /* =========================================
+         3. 高解析 CanvasTexture 圖案（純程式繪製電玩視覺）
+         ========================================= */
+      function makeTex(w, h, fn) {
+        const cv = document.createElement("canvas");
+        cv.width = w;
+        cv.height = h;
+        fn(cv.getContext("2d"), w, h);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      const plazaFloorTex = makeTex(512, 512, (c, w, h) => {
+        c.fillStyle = "#f8fafc";
+        c.fillRect(0, 0, w, h);
+        const s = 32;
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            c.fillStyle = (x + y) % 2 === 0 ? "#f1f5f9" : "#e2e8f0";
+            c.fillRect(x * s, y * s, s, s);
+          }
+        }
+        // 中央紅白十字步道
+        c.fillStyle = "#dbeafe";
+        c.fillRect(w / 2 - 42, 20, 84, h - 40);
+        c.fillRect(20, h / 2 - 42, w - 40, 84);
+        c.strokeStyle = "#38bdf8";
+        c.lineWidth = 5;
+        c.strokeRect(18, 18, w - 36, h - 36);
+      });
+
+      const bannerTex = makeTex(512, 128, (c, w, h) => {
+        c.fillStyle = "#0f172a";
+        c.fillRect(0, 0, w, h);
+        const grd = c.createLinearGradient(0, 0, w, 0);
+        grd.addColorStop(0, "#ef4444");
+        grd.addColorStop(0.5, "#f59e0b");
+        grd.addColorStop(1, "#06b6d4");
+        c.strokeStyle = grd;
+        c.lineWidth = 10;
+        c.strokeRect(8, 8, w - 16, h - 16);
+        c.fillStyle = "#ffffff";
+        c.font = "900 58px system-ui, 'Microsoft JhengHei', sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("ARCADE PLAZA", w / 2, h / 2 + 3);
+      });
+
+      const snakeScreenTex = makeTex(256, 256, (c, w, h) => {
+        c.fillStyle = "#050b14";
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = "#16304d";
+        c.lineWidth = 2;
+        for (let i = 32; i < w; i += 32) {
+          c.beginPath(); c.moveTo(i, 0); c.lineTo(i, h); c.stroke();
+          c.beginPath(); c.moveTo(0, i); c.lineTo(w, i); c.stroke();
+        }
+        // 畫螢幕上的像素貪食蛇與能量球
+        const segs = [[2,5],[3,5],[4,5],[4,4],[4,3],[5,3]];
+        segs.forEach(([gx, gy], idx) => {
+          c.fillStyle = idx === segs.length - 1 ? "#00f5d4" : "#10b981";
+          c.fillRect(gx * 32 + 4, gy * 32 + 4, 24, 24);
+        });
+        c.fillStyle = "#ff4d9e";
+        c.beginPath();
+        c.arc(6.5 * 32, 3.5 * 32, 11, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#ffd166";
+        c.font = "900 22px monospace";
+        c.fillText("SCORE 180", 14, 28);
+      });
+
+      const mysteryTex = makeTex(128, 128, (c, w, h) => {
+        c.fillStyle = "#f59e0b";
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = "#fbbf24";
+        c.fillRect(8, 8, w - 16, h - 16);
+        c.strokeStyle = "#b45309";
+        c.lineWidth = 8;
+        c.strokeRect(4, 4, w - 8, h - 8);
+        c.font = "900 84px system-ui, sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillStyle = "#78350f";
+        c.fillText("?", w / 2 + 4, h / 2 + 8);
+        c.fillStyle = "#fffbeb";
+        c.fillText("?", w / 2, h / 2 + 4);
+      });
+
+      const codeTex = makeTex(256, 128, (c, w, h) => {
+        c.fillStyle = "#091124";
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = "#f59e0b";
+        c.lineWidth = 8;
+        c.strokeRect(6, 6, w - 12, h - 12);
+        c.fillStyle = "#34d399";
+        c.font = "900 62px monospace";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("1A2B", w / 2, h / 2 + 4);
+      });
+
+      const checkerTex = makeTex(256, 64, (c, w, h) => {
+        for (let y = 0; y < 2; y++) {
+          for (let x = 0; x < 8; x++) {
+            c.fillStyle = (x + y) % 2 === 0 ? "#ffffff" : "#0f172a";
+            c.fillRect(x * 32, y * 32, 32, 32);
+          }
+        }
+      });
+
+      const boostTex = makeTex(256, 128, (c, w, h) => {
+        c.fillStyle = "#0f172a";
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = "#38bdf8";
+        c.lineWidth = 10;
+        for (let i = 0; i < 4; i++) {
+          const x = 36 + i * 54;
+          c.beginPath(); c.moveTo(x - 16, 22); c.lineTo(x + 16, h / 2); c.lineTo(x - 16, h - 22); c.stroke();
+        }
+      });
+
+      /* =========================================
+         4. 巨型懸浮微縮電玩桌主底座（Switch 紅藍撞色邊框！）
+         ========================================= */
+      const diorama = new THREE.Group();
+      scene.add(diorama);
+
+      // 主底座下層深灰主機殼
+      const consoleShell = new THREE.Mesh(
+        new THREE.BoxGeometry(17.6, 1.35, 16.4),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.25 })
+      );
+      consoleShell.position.y = -0.68;
+      consoleShell.castShadow = true;
+      consoleShell.receiveShadow = true;
+      diorama.add(consoleShell);
+
+      // 左右經典紅藍 Joy-Con 風格側翼飾條
+      const leftWing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 1.42, 15.6),
+        new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.35 })
+      );
+      leftWing.position.set(-9.15, -0.66, 0);
+      leftWing.castShadow = true;
+      const rightWing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 1.42, 15.6),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+      );
+      rightWing.position.set(9.15, -0.66, 0);
+      rightWing.castShadow = true;
+      diorama.add(leftWing, rightWing);
+
+      // 側翼裝飾小圓按鈕
+      [-3.5, 0, 3.5].forEach((bz) => {
+        const bL = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 14), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        bL.position.set(-9.15, 0.1, bz);
+        const bR = bL.clone();
+        bR.position.set(9.15, 0.1, bz);
+        diorama.add(bL, bR);
+      });
+
+      // 主廣場地板
+      const floorMat = new THREE.MeshStandardMaterial({ map: plazaFloorTex, roughness: 0.72 });
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.22, 16.0), floorMat);
+      floor.position.y = 0.11;
+      floor.receiveShadow = true;
+      diorama.add(floor);
+
+      // 四條發光導引 LED 跑道條（連往 4 座機台）
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.35 });
+      regGlow(ledMat, 0x38bdf8, 0.35, 1.1, 1.85);
+      const ledH = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.05, 0.22), ledMat);
+      ledH.position.set(0, 0.24, 0);
+      const ledV = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 13.6), ledMat);
+      ledV.position.set(0, 0.24, 0);
+      diorama.add(ledH, ledV);
+
+      /* =========================================
+         5. 中央「ARCADE PLAZA」巨型拱門＋旋轉遊戲手把
+         ========================================= */
+      const centerGroup = new THREE.Group();
+      const stagePedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.55, 0.4, 8),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, flatShading: true })
+      );
+      stagePedestal.position.y = 0.4;
+      stagePedestal.castShadow = true;
+      stagePedestal.receiveShadow = true;
+      centerGroup.add(stagePedestal);
+
+      // 拱門雙柱
+      const archPillarMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+      [-1.75, 1.75].forEach((px) => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.6, 0.45), archPillarMat);
+        p.position.set(px, 2.2, 0);
+        p.castShadow = true;
+        centerGroup.add(p);
+      });
+
+      // 頂部發光 ARCADE PLAZA 招牌燈箱
+      const signMat = new THREE.MeshStandardMaterial({
+        map: bannerTex,
+        emissive: 0xffffff,
+        emissiveMap: bannerTex,
+        emissiveIntensity: 0.55,
+        roughness: 0.25
+      });
+      regGlow(signMat, 0xffffff, 0.55, 1.1, 1.45);
+      const signBox = new THREE.Mesh(new THREE.BoxGeometry(4.3, 1.05, 0.42), signMat);
+      signBox.position.set(0, 4.15, 0);
+      signBox.castShadow = true;
+      centerGroup.add(signBox);
+
+      // 拱門上方巨型旋轉復古遊戲手把雕塑
+      const gamepad = new THREE.Group();
+      const padBase = new THREE.Mesh(
+        new THREE.BoxGeometry(2.15, 0.85, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.3 })
+      );
+      const dH = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.14), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.4 }));
+      dH.position.set(-0.6, 0, 0.22);
+      const dV = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.54, 0.14), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.4 }));
+      dV.position.set(-0.6, 0, 0.22);
+      gamepad.add(padBase, dH, dV);
+      [
+        { x: 0.5, y: 0.14, c: 0x38bdf8 },
+        { x: 0.76, y: 0.14, c: 0x22c55e },
+        { x: 0.5, y: -0.14, c: 0xef4444 },
+        { x: 0.76, y: -0.14, c: 0xfacc15 }
+      ].forEach(b => {
+        const bm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.14, 12),
+          new THREE.MeshStandardMaterial({ color: b.c, emissive: b.c, emissiveIntensity: 0.5 })
+        );
+        bm.rotation.x = Math.PI / 2;
+        bm.position.set(b.x, b.y, 0.22);
+        gamepad.add(bm);
+      });
+      gamepad.position.set(0, 5.55, 0);
+      centerGroup.add(gamepad);
+      animatedProps.push({ mesh: gamepad, baseY: 5.55, spin: true, phase: 0 });
+
+      // 中央霓虹點光源（夕陽／電競模式點亮）
+      const centerPt = new THREE.PointLight(0x38bdf8, 0, 20);
+      centerPt.position.set(0, 3.8, 1.5);
+      centerGroup.add(centerPt);
+      nightPointLights.push(centerPt);
+
+      diorama.add(centerGroup);
+
+      /* =========================================
+         6. 4 座風格迥異的 3D 街機展區（四角配置）
+         ========================================= */
+      function createBoothPad(accentHex) {
+        const g = new THREE.Group();
+        const pad = new THREE.Mesh(
+          new THREE.BoxGeometry(5.1, 0.36, 4.7),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 })
+        );
+        pad.position.y = 0.38;
+        pad.castShadow = true;
+        pad.receiveShadow = true;
+        g.add(pad);
+
+        const rimMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.35, roughness: 0.3 });
+        regGlow(rimMat, accentHex, 0.35, 1.1, 1.75);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(5.26, 0.14, 4.86), rimMat);
+        rim.position.y = 0.26;
+        g.add(rim);
+        return g;
+      }
+
+      function createStool(colorHex) {
+        const s = new THREE.Group();
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.3 }));
+        leg.position.y = 0.325;
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.18, 14), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4 }));
+        seat.position.y = 0.72;
+        seat.castShadow = true;
+        s.add(leg, seat);
+        return s;
+      }
+
+      function buildBoothContent(id, accentHex) {
+        const g = new THREE.Group();
+        const accentMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.38 });
+
+        if (id === "snake") {
+          // 大型復古街機立櫃（真實貪食蛇螢幕貼圖＋紅色大搖桿）
+          const cabBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.1, 1.55), new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.4 }));
+          cabBody.position.set(0, 1.55, -0.55);
+          cabBody.castShadow = true;
+          g.add(cabBody);
+
+          const scrMat = new THREE.MeshStandardMaterial({ map: snakeScreenTex, emissive: 0xffffff, emissiveMap: snakeScreenTex, emissiveIntensity: 0.7 });
+          regGlow(scrMat, 0xffffff, 0.7, 1.1, 1.45);
+          const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 1.48), scrMat);
+          scr.position.set(0, 2.02, 0.24);
+          g.add(scr);
+
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.28, 0.85), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 }));
+          deck.position.set(0, 1.12, 0.42);
+          deck.castShadow = true;
+          g.add(deck);
+
+          const stickStem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7 }));
+          stickStem.position.set(-0.55, 1.4, 0.48);
+          const stickBall = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25 }));
+          stickBall.position.set(-0.55, 1.6, 0.48);
+          g.add(stickStem, stickBall);
+
+          // 旁邊立體積木貪食蛇小公仔
+          const snkPos = [[-1.55, 0.26, 1.05], [-1.05, 0.26, 1.05], [-1.05, 0.26, 0.55]];
+          snkPos.forEach(([x, y, z], i) => {
+            const c = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), new THREE.MeshStandardMaterial({ color: i === 2 ? 0x00f5d4 : 0x10b981 }));
+            c.position.set(x, y, z);
+            c.castShadow = true;
+            g.add(c);
+          });
+          const apple = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), new THREE.MeshStandardMaterial({ color: 0xff4d9e, emissive: 0xff4d9e, emissiveIntensity: 0.45 }));
+          apple.position.set(1.55, 0.65, 1.0);
+          g.add(apple);
+          animatedProps.push({ mesh: apple, baseY: 0.65, spin: true, phase: 0.3 });
+
+          const stool = createStool(0x10b981);
+          stool.position.set(0, 0, 1.55);
+          g.add(stool);
+        } else if (id === "tictactoe") {
+          // 粉紅復古雙人對戰街機桌＋3D 發光 X / O 棋子＋雙圓凳
+          const tableBase = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.15, 2.55), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 }));
+          tableBase.position.y = 0.58;
+          tableBase.castShadow = true;
+          g.add(tableBase);
+
+          const boardTop = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.14, 2.35), new THREE.MeshStandardMaterial({ color: 0xfff1f2, roughness: 0.5 }));
+          boardTop.position.y = 1.22;
+          g.add(boardTop);
+
+          const gridMat = new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xec4899, emissiveIntensity: 0.35 });
+          regGlow(gridMat, 0xec4899, 0.35, 0.9, 1.5);
+          [-0.4, 0.4].forEach((o) => {
+            const v = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 2.1), gridMat); v.position.set(o, 1.32, 0);
+            const h = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 0.09), gridMat); h.position.set(0, 1.32, o);
+            g.add(v, h);
+          });
+
+          const oMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x06b6d4, emissiveIntensity: 0.45 });
+          regGlow(oMat, 0x06b6d4, 0.45, 1.0, 1.65);
+          const oPiece = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.09, 10, 20), oMat);
+          oPiece.rotation.x = Math.PI / 2;
+          oPiece.position.set(0, 1.46, 0);
+          g.add(oPiece);
+
+          const xFloat = new THREE.Group();
+          const xMat = new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xec4899, emissiveIntensity: 0.45 });
+          regGlow(xMat, 0xec4899, 0.45, 1.0, 1.65);
+          const xb1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.18, 0.18), xMat); xb1.rotation.y = Math.PI / 4;
+          const xb2 = xb1.clone(); xb2.rotation.y = -Math.PI / 4;
+          xFloat.add(xb1, xb2);
+          xFloat.position.set(0, 2.55, 0);
+          g.add(xFloat);
+          animatedProps.push({ mesh: xFloat, baseY: 2.55, spin: true, phase: 1.4 });
+
+          const s1 = createStool(0xec4899); s1.position.set(-1.82, 0, 0);
+          const s2 = createStool(0x06b6d4); s2.position.set(1.82, 0, 0);
+          g.add(s1, s2);
+        } else if (id === "guess1a2b") {
+          // 密碼金庫機台＋1A2B 螢幕＋旋轉經典 ? 問號方塊
+          const vault = new THREE.Mesh(new THREE.BoxGeometry(2.25, 2.15, 1.85), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.35 }));
+          vault.position.set(0, 1.08, -0.35);
+          vault.castShadow = true;
+          g.add(vault);
+
+          const scrMat = new THREE.MeshStandardMaterial({ map: codeTex, emissive: 0xffffff, emissiveMap: codeTex, emissiveIntensity: 0.65 });
+          regGlow(scrMat, 0xffffff, 0.65, 1.05, 1.45);
+          const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.88), scrMat);
+          scr.position.set(0, 1.38, 0.59);
+          g.add(scr);
+
+          // 底部數字鍵盤方塊裝飾
+          for (let i = 0; i < 4; i++) {
+            const k = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.28), accentMat);
+            k.position.set((i - 1.5) * 0.42, 0.68, 0.65);
+            g.add(k);
+          }
+
+          const qMat = new THREE.MeshStandardMaterial({ map: mysteryTex, emissive: 0xf59e0b, emissiveIntensity: 0.22, roughness: 0.28 });
+          regGlow(qMat, 0xf59e0b, 0.22, 0.7, 1.05);
+          const qBox = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), qMat);
+          qBox.position.set(0, 3.05, -0.35);
+          qBox.castShadow = true;
+          g.add(qBox);
+          animatedProps.push({ mesh: qBox, baseY: 3.05, spin: true, phase: 2.2 });
+
+          const stool = createStool(0xf59e0b);
+          stool.position.set(0, 0, 1.48);
+          g.add(stool);
+        } else {
+          // 賽車極速反應起跑台＋加速箭頭地板＋紅黃綠即時倒數燈柱
+          const track = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.1, 2.8), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 }));
+          track.position.y = 0.05;
+          g.add(track);
+
+          const finish = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.62), new THREE.MeshBasicMaterial({ map: checkerTex }));
+          finish.rotation.x = -Math.PI / 2;
+          finish.position.set(0, 0.12, 0.75);
+          g.add(finish);
+
+          const boostMat = new THREE.MeshStandardMaterial({ map: boostTex, emissive: 0x38bdf8, emissiveMap: boostTex, emissiveIntensity: 0.65 });
+          regGlow(boostMat, 0x38bdf8, 0.65, 1.1, 1.6);
+          const boost = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.95), boostMat);
+          boost.rotation.x = -Math.PI / 2;
+          boost.position.set(0, 0.12, -0.35);
+          g.add(boost);
+
+          [-1.55, 1.55].forEach((px) => {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.65, 0.26), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 }));
+            p.position.set(px, 1.32, -0.75);
+            p.castShadow = true;
+            g.add(p);
+          });
+          const gantry = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.82, 0.38), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }));
+          gantry.position.set(0, 2.55, -0.75);
+          gantry.castShadow = true;
+          g.add(gantry);
+
+          [
+            { x: -0.9, c: 0xef4444 },
+            { x: 0, c: 0xfacc15 },
+            { x: 0.9, c: 0x22c55e }
+          ].forEach((ld) => {
+            const lm = new THREE.Mesh(
+              new THREE.SphereGeometry(0.26, 14, 14),
+              new THREE.MeshStandardMaterial({ color: ld.c, emissive: ld.c, emissiveIntensity: 0.5 })
+            );
+            lm.position.set(ld.x, 2.55, -0.5);
+            trafficLights.push(lm);
+            g.add(lm);
+          });
+
+          const bolt = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.55 }));
+          bolt.scale.set(0.7, 1.35, 0.7);
+          bolt.position.set(0, 3.65, -0.75);
+          g.add(bolt);
+          animatedProps.push({ mesh: bolt, baseY: 3.65, spin: true, phase: 0.8 });
+        }
+
+        return g;
+      }
+
+      BOOTHS.forEach((b) => {
+        const hex = parseInt(b.accent.replace("#", ""), 16);
+        const booth = createBoothPad(hex);
+        booth.position.set(b.pos.x, 0, b.pos.z);
+
+        const content = buildBoothContent(b.id, hex);
+        content.position.y = 0.56;
+        booth.add(content);
+
+        booth.traverse((child) => {
+          if (child.isMesh) {
+            child.userData.boothId = b.id;
+            clickableMeshes.push(child);
+          }
+        });
+
+        diorama.add(booth);
+
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "booth-label";
+        el.dataset.id = b.id;
+        el.style.setProperty("--accent", b.accent);
+        el.innerHTML = `<span class="tag-num">${b.code}</span><span>${b.shortName}</span>`;
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectBooth(b.id);
+        });
+        labelLayer.appendChild(el);
+        boothLabels.push({ booth: b, el });
+      });
+
+      /* =========================================
+         7. 空中環繞的 3D 像素金幣與幾何電玩方塊
+         ========================================= */
+      const coinGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.1, 14);
+      coinGeo.rotateX(Math.PI / 2);
+      const coinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.45, metalness: 0.65, roughness: 0.2 });
+
+      const decorSpecs = [
+        { x: -11.5, y: 4.5, z: -7.5, type: "coin" },
+        { x: 11.8, y: 5.2, z: -6.8, type: "coin" },
+        { x: -11.8, y: 4.8, z: 7.4, type: "cube", c: 0x06b6d4 },
+        { x: 11.5, y: 5.0, z: 7.6, type: "cube", c: 0xec4899 },
+        { x: 0, y: 8.2, z: -10.5, type: "coin" }
+      ];
+      decorSpecs.forEach((d, idx) => {
+        const mesh = d.type === "coin"
+          ? new THREE.Mesh(coinGeo, coinMat)
+          : new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({ color: d.c, emissive: d.c, emissiveIntensity: 0.4 }));
+        mesh.position.set(d.x, d.y, d.z);
+        scene.add(mesh);
+        floatIcons.push({ mesh, baseY: d.y, phase: idx * 1.3 });
+      });
+
+      /* =========================================
+         8. 三種原創電玩光影畫風切換
+         ========================================= */
+      applyThemeFn = (mode) => {
+        if (mode === "toy") {
+          paintSky([[0, "#60a5fa"], [0.45, "#bfdbfe"], [0.8, "#eff6ff"], [1, "#ffffff"]]);
+          scene.fog.color.setHex(0xdbeafe);
+          scene.fog.density = 0.0065;
+          hemiLight.color.setHex(0xffffff);
+          hemiLight.groundColor.setHex(0xcbd5e1);
+          hemiLight.intensity = 0.98;
+          mainLight.color.setHex(0xffffff);
+          mainLight.intensity = 1.35;
+          mainLight.position.set(18, 30, 22);
+          spaceGrid.material.opacity = 0.28;
+          retroSun.visible = false;
+          stars.visible = false;
+          glowRegistries.forEach(g => { g.mat.emissiveIntensity = g.toy; });
+          nightPointLights.forEach(l => l.intensity = 0);
+        } else if (mode === "sunset") {
+          paintSky([[0, "#1e1b4b"], [0.35, "#7e22ce"], [0.65, "#f97316"], [0.88, "#fde047"], [1, "#fed7aa"]]);
+          scene.fog.color.setHex(0x4c1d95);
+          scene.fog.density = 0.009;
+          hemiLight.color.setHex(0xfed7aa);
+          hemiLight.groundColor.setHex(0x3b0764);
+          hemiLight.intensity = 0.72;
+          mainLight.color.setHex(0xfb923c);
+          mainLight.intensity = 1.45;
+          mainLight.position.set(-22, 16, -20);
+          spaceGrid.material.opacity = 0.42;
+          retroSun.visible = true;
+          stars.visible = true;
+          glowRegistries.forEach(g => { g.mat.emissiveIntensity = g.sunset; });
+          nightPointLights.forEach(l => l.intensity = 1.2);
+        } else {
+          paintSky([[0, "#030712"], [0.48, "#0f172a"], [0.85, "#1e1b4b"], [1, "#0f172a"]]);
+          scene.fog.color.setHex(0x090d1f);
+          scene.fog.density = 0.011;
+          hemiLight.color.setHex(0x93c5fd);
+          hemiLight.groundColor.setHex(0x090d1f);
+          hemiLight.intensity = 0.5;
+          mainLight.color.setHex(0xc7d2fe);
+          mainLight.intensity = 0.75;
+          mainLight.position.set(16, 26, 16);
+          spaceGrid.material.opacity = 0.55;
+          retroSun.visible = false;
+          stars.visible = true;
+          glowRegistries.forEach(g => { g.mat.emissiveIntensity = g.neon; });
+          nightPointLights.forEach(l => l.intensity = 2.1);
+        }
+      };
+
+      /* =========================================
+         9. 點擊機台互動、鏡頭飛躍與動畫主迴圈
+         ========================================= */
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downXY = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener("pointerdown", (e) => { downXY = { x: e.clientX, y: e.clientY }; });
+      renderer.domElement.addEventListener("pointerup", (e) => {
+        if (Math.hypot(e.clientX - downXY.x, e.clientY - downXY.y) > 8) return;
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.boothId) {
+          selectBooth(hits[0].object.userData.boothId);
+        }
+      });
+
+      selectBooth = (id) => {
+        const b = BOOTHS.find(x => x.id === id);
+        if (!b) return;
+        activeId = id;
+        const isMobile = window.innerWidth <= 768;
+        camAnim.goalTarget.set(b.pos.x, 1.8, b.pos.z);
+        camAnim.goalPos.set(
+          b.pos.x + (isMobile ? 0 : 3.2),
+          isMobile ? 7.8 : 6.6,
+          b.pos.z + (isMobile ? 10.6 : 8.6)
+        );
+        camAnim.active = true;
+        openInfoPanel(b);
+      };
+
+      focusOverviewFn = () => {
+        const p = getOverviewPose();
+        camAnim.goalPos.copy(p.pos);
+        camAnim.goalTarget.copy(p.target);
+        camAnim.active = true;
+      };
+
+      controls.addEventListener("start", () => { camAnim.active = false; });
+
+      const proj = new THREE.Vector3();
+      function updateLabel(el, x, y, z) {
+        proj.set(x, y, z).project(camera);
+        if (proj.z > 1) { el.style.opacity = "0"; el.style.pointerEvents = "none"; return; }
+        el.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+        el.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+        el.style.opacity = "1";
+        el.style.pointerEvents = "auto";
+      }
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        if (!activeId) focusOverviewFn();
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+
+        // 整個微縮電玩桌極細微的懸浮呼吸感
+        diorama.position.y = Math.sin(t * 0.9) * 0.12;
+
+        animatedProps.forEach((p) => {
+          p.mesh.position.y = p.baseY + Math.sin(t * 2.0 + p.phase) * 0.16;
+          if (p.spin) p.mesh.rotation.y = t * 1.15 + p.phase;
+        });
+
+        floatIcons.forEach((f) => {
+          f.mesh.rotation.y = t * 1.9 + f.phase;
+          f.mesh.position.y = f.baseY + Math.sin(t * 1.6 + f.phase) * 0.35;
+        });
+
+        if (trafficLights.length === 3) {
+          const idxOn = Math.floor(t * 1.4) % 3;
+          trafficLights.forEach((lm, i) => {
+            lm.material.emissiveIntensity = i === idxOn ? 2.2 : 0.2;
+          });
+        }
+
+        if (camAnim.active) {
+          camera.position.lerp(camAnim.goalPos, 0.08);
+          controls.target.lerp(camAnim.goalTarget, 0.08);
+          if (camera.position.distanceTo(camAnim.goalPos) < 0.08) camAnim.active = false;
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+
+        boothLabels.forEach((item) => {
+          updateLabel(item.el, item.booth.pos.x, 4.4 + diorama.position.y, item.booth.pos.z);
+        });
+      }
+
+      loadingBanner.style.display = "none";
+      applyThemeFn("sunset");
+      animate();
+    }
+  </script>
+</body>
+</html>

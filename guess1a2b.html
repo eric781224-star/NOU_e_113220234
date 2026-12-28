@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1A2B 數字推理｜懷舊街機群島</title>
+  <style>
+    /* =========================================
+       1. 配色變數與全域設定
+       ========================================= */
+    :root {
+      --bg: #070b16;
+      --panel: #10172b;
+      --surface: #0b1020;
+      --border: #253459;
+      --gold: #ffd166;
+      --cyan: #00f5d4;
+      --pink: #ff4d9e;
+      --text: #eef4ff;
+      --muted: #90a4cc;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 10%, rgba(255, 209, 102, 0.13), transparent 38%),
+        radial-gradient(circle at 82% 88%, rgba(0, 245, 212, 0.12), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 20px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 {
+      font-size: 1.45rem;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+      text-shadow: 0 0 12px rgba(255, 209, 102, 0.4);
+    }
+
+    .nav-link {
+      min-height: 38px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .nav-link:hover { border-color: var(--gold); }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      color: var(--gold);
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      background: rgba(255, 209, 102, 0.1);
+      font-weight: 800;
+    }
+
+    /* =========================================
+       2. 電腦寬螢幕左右雙欄工作台（左控制輸入 / 右大紀錄終端）
+       ========================================= */
+    .workspace {
+      flex: 1;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 20px 28px;
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .control-panel, .log-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .stat-label { font-size: 0.76rem; color: var(--muted); }
+    .stat-val { font-size: 1.5rem; font-weight: 800; color: var(--cyan); margin-top: 2px; }
+    .stat-val.gold { color: var(--gold); }
+
+    .guess-form { display: flex; gap: 10px; }
+
+    .guess-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 54px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 8px;
+      text-align: center;
+    }
+
+    .guess-input:focus { outline: none; border-color: var(--gold); }
+
+    .btn {
+      min-height: 54px;
+      padding: 10px 22px;
+      border-radius: 14px;
+      border: 1px solid var(--gold);
+      background: linear-gradient(135deg, rgba(255, 209, 102, 0.28), rgba(255, 209, 102, 0.1));
+      color: var(--text);
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn.secondary {
+      min-height: 42px;
+      padding: 8px 12px;
+      border-color: var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+
+    .btn.secondary:hover:not(:disabled) { border-color: var(--cyan); }
+
+    .feedback {
+      min-height: 24px;
+      font-size: 0.88rem;
+      text-align: center;
+      color: var(--pink);
+      font-weight: 700;
+    }
+
+    .feedback.ok { color: var(--cyan); }
+
+    .tool-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .rules-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+
+    .rules-box summary { cursor: pointer; color: var(--text); font-weight: 700; }
+    .rules-box ul { margin-top: 8px; padding-left: 18px; display: grid; gap: 4px; }
+
+    /* 右欄大紀錄面板 */
+    .log-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .log-head h2 { font-size: 1.05rem; color: var(--text); }
+    .log-head span { font-size: 0.8rem; color: var(--muted); }
+
+    .history-box {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      min-height: 360px;
+      max-height: 68vh;
+      overflow-y: auto;
+    }
+
+    .history-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.92rem;
+      padding: 110px 14px;
+    }
+
+    .history-row {
+      display: grid;
+      grid-template-columns: 56px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(37, 52, 89, 0.55);
+    }
+
+    .history-row:last-child { border-bottom: none; }
+    .round-num { font-size: 0.84rem; color: var(--muted); font-weight: 800; }
+    .guess-code { font-size: 1.35rem; font-weight: 900; letter-spacing: 6px; color: var(--text); }
+
+    .result-pill {
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      background: rgba(0, 245, 212, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 245, 212, 0.45);
+    }
+
+    .result-pill.win {
+      background: rgba(255, 209, 102, 0.2);
+      color: var(--gold);
+      border-color: var(--gold);
+    }
+
+    /* =========================================
+       3. 手機版面（<= 860px）
+       ========================================= */
+    @media (max-width: 860px) {
+      .topbar { padding: 10px 12px 4px; }
+      .brand h1 { font-size: 1.15rem; }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        padding: 8px 12px 24px;
+        gap: 12px;
+      }
+
+      .control-panel, .log-panel { padding: 14px; border-radius: 18px; }
+      .history-box { min-height: 200px; max-height: 300px; }
+      .history-empty { padding: 64px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="nav-link" href="index.html">← 返回街機大廳</a>
+      <h1>1A2B 數字推理</h1>
+    </div>
+    <span class="badge">LOGIC PUZZLE</span>
+  </header>
+
+  <main class="workspace">
+    <!-- 左欄：密碼輸入與操作 -->
+    <section class="control-panel">
+      <div class="stats" aria-label="推理數據">
+        <div class="stat-card">
+          <div class="stat-label">本局已猜次數</div>
+          <div class="stat-val" id="tries">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">最佳紀錄（最少次數）</div>
+          <div class="stat-val gold" id="best-tries">—</div>
+        </div>
+      </div>
+
+      <form class="guess-form" id="guess-form" novalidate>
+        <input
+          class="guess-input"
+          id="guess-input"
+          type="text"
+          inputmode="numeric"
+          maxlength="4"
+          autocomplete="off"
+          placeholder="0123"
+          aria-label="輸入 4 位不重複數字"
+        >
+        <button class="btn" id="submit-btn" type="submit">送出</button>
+      </form>
+
+      <p class="feedback" id="feedback" aria-live="polite"></p>
+
+      <div class="tool-row">
+        <button class="btn secondary" id="hint-btn" type="button">偷看 1 碼</button>
+        <button class="btn secondary" id="reveal-btn" type="button">看答案</button>
+        <button class="btn secondary" id="new-btn" type="button">開新局</button>
+      </div>
+
+      <details class="rules-box" open>
+        <summary>規則說明</summary>
+        <ul>
+          <li><strong>A</strong>：數字正確，且位置也完全正確。</li>
+          <li><strong>B</strong>：數字正確，但放在其他位置。</li>
+          <li>例：答案 <code>1234</code>，猜 <code>1394</code> → <code>2A1B</code>。</li>
+          <li>達成 <code>4A0B</code> 即成功破譯，最少次數紀錄將保存於瀏覽器。</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- 右欄：大畫面歷史紀錄終端 -->
+    <section class="log-panel" aria-label="猜測紀錄面板">
+      <div class="log-head">
+        <h2>推理紀錄終端</h2>
+        <span>由新到舊排列</span>
+      </div>
+      <div class="history-box" id="history">
+        <div class="history-empty">輸入 4 位不重複數字開始破解密碼！</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const BEST_KEY = "neon_1a2b_best_v1";
+    if (window.innerWidth <= 860) {
+      const rb = document.querySelector(".rules-box");
+      if (rb) rb.open = false;
+    }
+
+    const form = document.getElementById("guess-form");
+    const input = document.getElementById("guess-input");
+    const submitBtn = document.getElementById("submit-btn");
+    const hintBtn = document.getElementById("hint-btn");
+    const revealBtn = document.getElementById("reveal-btn");
+    const newBtn = document.getElementById("new-btn");
+    const feedbackEl = document.getElementById("feedback");
+    const historyEl = document.getElementById("history");
+    const triesEl = document.getElementById("tries");
+    const bestEl = document.getElementById("best-tries");
+
+    let secret = "", tries = 0, finished = false;
+    let hintedPos = new Set();
+    let bestTries = loadBest();
+
+    function loadBest() {
+      try {
+        const val = Number.parseInt(localStorage.getItem(BEST_KEY) || "", 10);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      } catch { return null; }
+    }
+
+    function saveBest(val) {
+      try { localStorage.setItem(BEST_KEY, String(val)); } catch {}
+    }
+
+    function generateSecret() {
+      const digits = ["0","1","2","3","4","5","6","7","8","9"];
+      for (let i = digits.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [digits[i], digits[j]] = [digits[j], digits[i]];
+      }
+      return digits.slice(0, 4).join("");
+    }
+
+    function setFeedback(msg, isOk = false) {
+      feedbackEl.textContent = msg;
+      feedbackEl.classList.toggle("ok", isOk);
+    }
+
+    function updateStats() {
+      triesEl.textContent = String(tries);
+      bestEl.textContent = bestTries === null ? "—" : `${bestTries} 次`;
+    }
+
+    function validateGuess(raw) {
+      const value = raw.trim();
+      if (value === "") return "請先輸入 4 位不重複的數字！";
+      if (!/^\d+$/.test(value)) return "只能輸入 0～9 的數字喔！";
+      if (value.length !== 4) return "必須剛好輸入 4 個數字！";
+      if (new Set(value).size !== 4) return "4 個數字不能重複，請重新輸入！";
+      return null;
+    }
+
+    function calcAB(guess, answer) {
+      let a = 0, b = 0;
+      for (let i = 0; i < 4; i++) {
+        if (guess[i] === answer[i]) a += 1;
+        else if (answer.includes(guess[i])) b += 1;
+      }
+      return { a, b };
+    }
+
+    function appendHistory(round, guess, a, b) {
+      const empty = historyEl.querySelector(".history-empty");
+      if (empty) empty.remove();
+      const row = document.createElement("div");
+      row.className = "history-row";
+      const numSpan = document.createElement("span");
+      numSpan.className = "round-num";
+      numSpan.textContent = `#${round}`;
+      const codeSpan = document.createElement("span");
+      codeSpan.className = "guess-code";
+      codeSpan.textContent = guess;
+      const pill = document.createElement("span");
+      pill.className = a === 4 ? "result-pill win" : "result-pill";
+      pill.textContent = `${a}A${b}B`;
+      row.append(numSpan, codeSpan, pill);
+      historyEl.prepend(row);
+    }
+
+    function startNewGame() {
+      secret = generateSecret();
+      tries = 0; finished = false; hintedPos.clear();
+      input.value = ""; input.disabled = false;
+      submitBtn.disabled = false; hintBtn.disabled = false; revealBtn.disabled = false;
+      historyEl.innerHTML = `<div class="history-empty">輸入 4 位不重複數字開始破解密碼！</div>`;
+      setFeedback(""); updateStats(); input.focus();
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (finished) return;
+      const err = validateGuess(input.value);
+      if (err) { setFeedback(err, false); input.focus(); return; }
+      const guess = input.value.trim();
+      tries += 1;
+      const { a, b } = calcAB(guess, secret);
+      appendHistory(tries, guess, a, b);
+      updateStats();
+      input.value = "";
+      if (a === 4) {
+        finished = true;
+        input.disabled = true; submitBtn.disabled = true; hintBtn.disabled = true; revealBtn.disabled = true;
+        let msg = `🎉 恭喜破解！答案就是 ${secret}，總共猜了 ${tries} 次。`;
+        if (bestTries === null || tries < bestTries) {
+          bestTries = tries; saveBest(bestTries); updateStats();
+          msg += "（刷新最佳紀錄！）";
+        }
+        setFeedback(msg, true);
+      } else {
+        setFeedback(`第 ${tries} 次結果：${a}A${b}B，繼續推理！`, true);
+        input.focus();
+      }
+    });
+
+    hintBtn.addEventListener("click", () => {
+      if (finished) return;
+      const avail = [0, 1, 2, 3].filter(i => !hintedPos.has(i));
+      if (avail.length === 0) { setFeedback(`全部提示已揭曉：${secret}`, true); return; }
+      const pos = avail[Math.floor(Math.random() * avail.length)];
+      hintedPos.add(pos);
+      setFeedback(`提示：第 ${pos + 1} 個數字是「${secret[pos]}」`, true);
+    });
+
+    revealBtn.addEventListener("click", () => {
+      if (finished) return;
+      if (!window.confirm("確定要放棄這一局並直接看答案嗎？")) return;
+      finished = true;
+      input.disabled = true; submitBtn.disabled = true; hintBtn.disabled = true; revealBtn.disabled = true;
+      setFeedback(`本局答案是：${secret}，按下「開新局」再挑戰一次！`, false);
+    });
+
+    newBtn.addEventListener("click", startNewGame);
+    startNewGame();
+  </script>
+</body>
+</html>

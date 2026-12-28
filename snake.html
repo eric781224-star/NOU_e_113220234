@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>霓虹貪食蛇｜復古電玩積木廣場</title>
+  <style>
+    /* =========================================
+       1. 配色變數與全域基礎設定
+       ========================================= */
+    :root {
+      --bg: #070b16;
+      --panel: #10172b;
+      --surface: #0b1020;
+      --border: #253459;
+      --neon-cyan: #00f5d4;
+      --neon-pink: #ff4d9e;
+      --neon-gold: #ffd166;
+      --neon-blue: #38bdf8;
+      --text: #eef4ff;
+      --muted: #90a4cc;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 16% 12%, rgba(0, 245, 212, 0.14), transparent 36%),
+        radial-gradient(circle at 86% 88%, rgba(255, 77, 158, 0.14), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    /* =========================================
+       2. 頂部滿版工作列（桌機寬版 / 手機精簡）
+       ========================================= */
+    .topbar {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 14px 20px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 1.45rem;
+      letter-spacing: 1.5px;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 12px rgba(0, 245, 212, 0.4);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.74rem;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(0, 245, 212, 0.12);
+      border: 1px solid rgba(0, 245, 212, 0.45);
+      color: var(--neon-cyan);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      min-height: 38px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover { border-color: var(--neon-cyan); }
+
+    /* =========================================
+       3. 主工作台：電腦版左右雙欄滿版舞台
+       ========================================= */
+    .workspace {
+      flex: 1;
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 10px 20px 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) 360px;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .stage-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.52), 0 0 28px rgba(0, 245, 212, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: min(580px, 72vh);
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid var(--neon-cyan);
+      background: #050811;
+      box-shadow: inset 0 0 28px rgba(0, 245, 212, 0.16);
+      touch-action: none;
+    }
+
+    .canvas-wrap.wrap-mode {
+      border-style: dashed;
+      border-color: var(--neon-blue);
+    }
+
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 8, 17, 0.84);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 12px;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .overlay h2 {
+      font-size: 1.7rem;
+      color: var(--neon-pink);
+      text-shadow: 0 0 14px rgba(255, 77, 158, 0.55);
+    }
+
+    .overlay p { font-size: 0.94rem; color: var(--text); max-width: 320px; }
+
+    .record-tag {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--neon-gold);
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 209, 102, 0.55);
+      background: rgba(255, 209, 102, 0.14);
+    }
+
+    .record-tag.hidden { display: none; }
+
+    /* 右側控制儀表板 */
+    .side-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .stat-label { font-size: 0.74rem; color: var(--muted); }
+    .stat-value { font-size: 1.38rem; font-weight: 800; color: var(--neon-gold); margin-top: 2px; }
+    .stat-value.best { color: var(--neon-pink); }
+
+    .controls-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .control-title { font-size: 0.82rem; color: var(--muted); font-weight: 700; }
+
+    .speed-group { display: flex; gap: 6px; }
+
+    .seg-btn {
+      min-height: 34px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      border-color: var(--neon-cyan);
+      background: rgba(0, 245, 212, 0.16);
+      color: var(--neon-cyan);
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .toggle-label input { accent-color: var(--neon-cyan); width: 17px; height: 17px; cursor: pointer; }
+
+    .btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--neon-cyan);
+      background: linear-gradient(135deg, rgba(0, 245, 212, 0.25), rgba(0, 245, 212, 0.08));
+      color: var(--text);
+      font-size: 0.94rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .btn:hover { background: rgba(0, 245, 212, 0.34); }
+    .btn:active { transform: scale(0.98); }
+
+    .btn.secondary {
+      border-color: var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .btn.secondary:hover { border-color: var(--neon-gold); color: var(--neon-gold); }
+
+    .btn.danger {
+      border-color: rgba(255, 77, 158, 0.45);
+      background: rgba(255, 77, 158, 0.1);
+      color: #ff9ec8;
+      font-size: 0.82rem;
+      min-height: 36px;
+      padding: 6px 12px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .footer-tools {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .rules-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .rules-box summary {
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .rules-box ul {
+      margin-top: 8px;
+      padding-left: 18px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .status-toast {
+      min-height: 20px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--neon-cyan);
+      font-weight: 600;
+    }
+
+    /* 手機虛擬方向鍵：電腦寬版預設隱藏，手機版顯示 */
+    .mobile-dpad {
+      display: none;
+    }
+
+    .dpad-btn {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #16203b;
+      color: var(--neon-cyan);
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .dpad-btn:active {
+      background: rgba(0, 245, 212, 0.24);
+      border-color: var(--neon-cyan);
+    }
+
+    .dpad-up { grid-column: 2; grid-row: 1; }
+    .dpad-left { grid-column: 1; grid-row: 2; }
+    .dpad-down { grid-column: 2; grid-row: 2; }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+
+    /* =========================================
+       4. 手機版版面（<= 860px 單欄觸控配置）
+       ========================================= */
+    @media (max-width: 860px) {
+      .topbar {
+        padding: 10px 12px 4px;
+      }
+
+      .brand h1 { font-size: 1.15rem; }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        padding: 8px 12px 24px;
+        gap: 12px;
+        align-items: start;
+      }
+
+      .stage-card {
+        padding: 12px;
+        border-radius: 18px;
+      }
+
+      .canvas-wrap {
+        max-width: 100%;
+      }
+
+      .side-panel {
+        padding: 14px;
+        border-radius: 18px;
+        gap: 10px;
+      }
+
+      .mobile-dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 64px);
+        grid-template-rows: repeat(2, 52px);
+        gap: 8px;
+        justify-content: center;
+        margin-top: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="icon-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="index.html">← 返回街機大廳</a>
+      <h1>霓虹貪食蛇</h1>
+    </div>
+    <button class="icon-btn" id="sound-btn" type="button" aria-pressed="true">音效：開</button>
+  </header>
+
+  <main class="workspace">
+    <!-- 左欄（桌機大畫布舞台 / 手機上方主畫面＋虛擬十字鍵） -->
+    <section class="stage-card">
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="board" width="560" height="560" aria-label="貪食蛇遊戲畫布"></canvas>
+        <div class="overlay" id="overlay">
+          <h2 id="overlay-title">準備開局</h2>
+          <div class="record-tag hidden" id="record-tag">突破歷史最高分！</div>
+          <p id="overlay-msg">方向鍵 / WASD 控制移動，空白鍵暫停；手機可滑動畫面或點擊下方方向鍵。</p>
+          <button class="btn" id="start-btn" type="button">開始遊戲</button>
+        </div>
+      </div>
+
+      <div class="mobile-dpad" aria-label="手機方向控制按鈕">
+        <button class="dpad-btn dpad-up" type="button" data-dir="up" aria-label="向上">▲</button>
+        <button class="dpad-btn dpad-left" type="button" data-dir="left" aria-label="向左">◀</button>
+        <button class="dpad-btn dpad-down" type="button" data-dir="down" aria-label="向下">▼</button>
+        <button class="dpad-btn dpad-right" type="button" data-dir="right" aria-label="向右">▶</button>
+      </div>
+    </section>
+
+    <!-- 右欄（桌機獨立控制儀表板 / 手機下方設定區） -->
+    <aside class="side-panel">
+      <section class="stats" aria-label="遊戲數據">
+        <div class="stat-card">
+          <div class="stat-label">目前分數</div>
+          <div class="stat-value" id="score">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">歷史最高分</div>
+          <div class="stat-value best" id="best-score">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">蛇身長度</div>
+          <div class="stat-value" id="length">3</div>
+        </div>
+      </section>
+
+      <section class="controls-box" aria-label="遊戲設定">
+        <div class="control-row">
+          <span class="control-title">速度難度</span>
+          <div class="speed-group" role="group" aria-label="速度難度">
+            <button class="seg-btn" type="button" data-speed="190">慢速</button>
+            <button class="seg-btn active" type="button" data-speed="135">標準</button>
+            <button class="seg-btn" type="button" data-speed="90">極速</button>
+          </div>
+        </div>
+        <div class="control-row">
+          <span class="control-title">邊界規則</span>
+          <label class="toggle-label">
+            <input type="checkbox" id="wrap-toggle">
+            開啟穿牆模式
+          </label>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button class="btn secondary" id="pause-btn" type="button" disabled>暫停</button>
+        <button class="btn" id="restart-btn" type="button">重新開始</button>
+      </div>
+
+      <div class="footer-tools">
+        <span>最高分自動保存於瀏覽器</span>
+        <button class="btn danger" id="reset-best-btn" type="button">清除最高分</button>
+      </div>
+
+      <details class="rules-box" open>
+        <summary>規則與鍵盤操作說明</summary>
+        <ul>
+          <li>粉紅能量球 +10 分，限時金色獎勵球 +30 分。</li>
+          <li>電腦：方向鍵 / WASD 移動、空白鍵暫停。</li>
+          <li>手機：直接滑動畫布，或使用下方方向鍵。</li>
+          <li>內建方向佇列，快速連按不會誤判反轉咬死自己。</li>
+        </ul>
+      </details>
+
+      <p class="status-toast" id="status-toast" aria-live="polite"></p>
+    </aside>
+  </main>
+
+  <script>
+    /* =========================================
+       1. DOM 參考與設定常數
+       ========================================= */
+    const STORAGE_BEST_KEY = "neon_snake_best_v2";
+    const STORAGE_SOUND_KEY = "neon_snake_sound_v2";
+    const GRID = 16;
+
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    const CELL = canvas.width / GRID;
+    const canvasWrap = document.getElementById("canvas-wrap");
+
+    const scoreEl = document.getElementById("score");
+    const bestScoreEl = document.getElementById("best-score");
+    const lengthEl = document.getElementById("length");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlay-title");
+    const overlayMsg = document.getElementById("overlay-msg");
+    const recordTag = document.getElementById("record-tag");
+    const startBtn = document.getElementById("start-btn");
+    const pauseBtn = document.getElementById("pause-btn");
+    const restartBtn = document.getElementById("restart-btn");
+    const soundBtn = document.getElementById("sound-btn");
+    const wrapToggle = document.getElementById("wrap-toggle");
+    const resetBestBtn = document.getElementById("reset-best-btn");
+    const statusToast = document.getElementById("status-toast");
+
+    // 手機窄螢幕自動收合規則欄，保持畫面精簡
+    if (window.innerWidth <= 860) {
+      const rb = document.querySelector(".rules-box");
+      if (rb) rb.open = false;
+    }
+
+    /* =========================================
+       2. 安全讀寫 localStorage 與音效合成
+       ========================================= */
+    function readStorage(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        return val === null ? fallback : val;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function writeStorage(key, value) {
+      try {
+        localStorage.setItem(key, String(value));
+      } catch {}
+    }
+
+    let soundEnabled = readStorage(STORAGE_SOUND_KEY, "1") === "1";
+    let audioCtx = null;
+
+    function playTone(freq, duration, type = "sine", volume = 0.08) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+
+    function updateSoundButton() {
+      soundBtn.textContent = soundEnabled ? "音效：開" : "音效：關";
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+    }
+
+    function showToast(msg) {
+      statusToast.textContent = msg;
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { statusToast.textContent = ""; }, 2200);
+    }
+
+    /* =========================================
+       3. 遊戲狀態管理
+       ========================================= */
+    let snake = [];
+    let dir = { x: 1, y: 0 };
+    let dirQueue = [];
+    let food = { x: 10, y: 8 };
+    let bonus = null;
+    let score = 0;
+    let bestScore = Math.max(0, Number.parseInt(readStorage(STORAGE_BEST_KEY, "0"), 10) || 0);
+    let tickMs = 135;
+    let timerId = null;
+    let status = "idle";
+    let eatCount = 0;
+
+    function updateStats() {
+      scoreEl.textContent = String(score);
+      bestScoreEl.textContent = String(bestScore);
+      lengthEl.textContent = String(snake.length);
+    }
+
+    function isOccupied(x, y) {
+      if (snake.some(seg => seg.x === x && seg.y === y)) return true;
+      if (food && food.x === x && food.y === y) return true;
+      if (bonus && bonus.x === x && bonus.y === y) return true;
+      return false;
+    }
+
+    function randomEmptyCell() {
+      const empty = [];
+      for (let y = 0; y < GRID; y++) {
+        for (let x = 0; x < GRID; x++) {
+          if (!isOccupied(x, y)) empty.push({ x, y });
+        }
+      }
+      return empty.length ? empty[Math.floor(Math.random() * empty.length)] : null;
+    }
+
+    function initGame() {
+      snake = [{ x: 5, y: 8 }, { x: 4, y: 8 }, { x: 3, y: 8 }];
+      dir = { x: 1, y: 0 };
+      dirQueue = [];
+      bonus = null;
+      eatCount = 0;
+      score = 0;
+      food = randomEmptyCell() || { x: 10, y: 8 };
+      updateStats();
+      draw();
+    }
+
+    function startLoop() {
+      clearInterval(timerId);
+      timerId = setInterval(step, tickMs);
+    }
+
+    function startGame() {
+      initGame();
+      status = "running";
+      recordTag.classList.add("hidden");
+      overlay.classList.add("hidden");
+      pauseBtn.disabled = false;
+      pauseBtn.textContent = "暫停";
+      playTone(520, 0.08, "triangle");
+      startLoop();
+    }
+
+    function togglePause() {
+      if (status === "running") {
+        status = "paused";
+        clearInterval(timerId);
+        pauseBtn.textContent = "繼續";
+        overlayTitle.textContent = "遊戲暫停";
+        overlayMsg.textContent = "按空白鍵或點擊「繼續」回到戰場。";
+        recordTag.classList.add("hidden");
+        startBtn.textContent = "繼續遊戲";
+        overlay.classList.remove("hidden");
+      } else if (status === "paused") {
+        status = "running";
+        pauseBtn.textContent = "暫停";
+        overlay.classList.add("hidden");
+        startLoop();
+      }
+    }
+
+    function endGame(reason) {
+      status = "over";
+      clearInterval(timerId);
+      pauseBtn.disabled = true;
+      pauseBtn.textContent = "暫停";
+
+      let brokeRecord = false;
+      if (score > bestScore) {
+        bestScore = score;
+        writeStorage(STORAGE_BEST_KEY, bestScore);
+        brokeRecord = true;
+        playTone(784, 0.14, "triangle");
+        setTimeout(() => playTone(1046, 0.2, "triangle"), 110);
+      } else {
+        playTone(170, 0.24, "sawtooth", 0.07);
+      }
+
+      updateStats();
+      overlayTitle.textContent = "遊戲結束";
+      overlayMsg.textContent = `${reason}，本次得分：${score} 分`;
+      recordTag.classList.toggle("hidden", !brokeRecord);
+      startBtn.textContent = "再玩一局";
+      overlay.classList.remove("hidden");
+    }
+
+    function step() {
+      if (status !== "running") return;
+      if (dirQueue.length > 0) dir = dirQueue.shift();
+
+      let nx = snake[0].x + dir.x;
+      let ny = snake[0].y + dir.y;
+
+      if (wrapToggle.checked) {
+        nx = (nx + GRID) % GRID;
+        ny = (ny + GRID) % GRID;
+      } else if (nx < 0 || nx >= GRID || ny < 0 || ny >= GRID) {
+        endGame("撞到牆壁了");
+        return;
+      }
+
+      const willEatFood = nx === food.x && ny === food.y;
+      const bodyToCheck = willEatFood ? snake : snake.slice(0, -1);
+      if (bodyToCheck.some(seg => seg.x === nx && seg.y === ny)) {
+        endGame("咬到自己了");
+        return;
+      }
+
+      snake.unshift({ x: nx, y: ny });
+
+      if (bonus) {
+        bonus.ttl -= 1;
+        if (nx === bonus.x && ny === bonus.y) {
+          score += 30;
+          bonus = null;
+          playTone(880, 0.12, "square", 0.06);
+          setTimeout(() => playTone(1174, 0.14, "square", 0.06), 70);
+          showToast("吃到金色能量球！+30 分");
+        } else if (bonus.ttl <= 0) {
+          bonus = null;
+        }
+      }
+
+      if (willEatFood) {
+        score += 10;
+        eatCount += 1;
+        playTone(620, 0.07, "triangle");
+        const nextFood = randomEmptyCell();
+        if (!nextFood) {
+          endGame("恭喜破關填滿整個地圖");
+          return;
+        }
+        food = nextFood;
+        if (!bonus && eatCount % 4 === 0) {
+          const bCell = randomEmptyCell();
+          if (bCell) bonus = { x: bCell.x, y: bCell.y, ttl: 34 };
+        }
+      } else {
+        snake.pop();
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        writeStorage(STORAGE_BEST_KEY, bestScore);
+      }
+      updateStats();
+      draw();
+    }
+
+    function drawRoundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function draw() {
+      ctx.fillStyle = "#050811";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(37, 52, 89, 0.42)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < GRID; i++) {
+        const p = i * CELL;
+        ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(canvas.width, p); ctx.stroke();
+      }
+
+      if (food) {
+        const fx = food.x * CELL + CELL / 2;
+        const fy = food.y * CELL + CELL / 2;
+        ctx.save();
+        ctx.shadowColor = "#ff4d9e";
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = "#ff4d9e";
+        ctx.beginPath();
+        ctx.arc(fx, fy, CELL * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (bonus) {
+        const bx = bonus.x * CELL + CELL / 2;
+        const by = bonus.y * CELL + CELL / 2;
+        const pulse = 0.34 + 0.08 * Math.sin(Date.now() / 110);
+        ctx.save();
+        ctx.shadowColor = "#ffd166";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.arc(bx, by, CELL * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      snake.forEach((seg, index) => {
+        const pad = index === 0 ? 2 : 3;
+        ctx.save();
+        if (index === 0) {
+          ctx.shadowColor = "#00f5d4";
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = "#00f5d4";
+        } else {
+          ctx.fillStyle = index % 2 === 0 ? "#12c9b0" : "#0ea59a";
+        }
+        drawRoundedRect(seg.x * CELL + pad, seg.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 7);
+        ctx.restore();
+
+        if (index === 0) {
+          ctx.fillStyle = "#07101f";
+          const cx = seg.x * CELL + CELL / 2;
+          const cy = seg.y * CELL + CELL / 2;
+          ctx.beginPath();
+          ctx.arc(cx + dir.x * 5 - dir.y * 5, cy + dir.y * 5 + dir.x * 5, 3, 0, Math.PI * 2);
+          ctx.arc(cx + dir.x * 5 + dir.y * 5, cy + dir.y * 5 - dir.x * 5, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    function queueDirection(name) {
+      if (status !== "running") return;
+      const map = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+      const next = map[name];
+      if (!next) return;
+      const last = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
+      if (next.x === last.x && next.y === last.y) return;
+      if (next.x === -last.x && next.y === -last.y) return;
+      if (dirQueue.length < 2) dirQueue.push(next);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === " " || e.code === "Space") {
+        if (status === "running" || status === "paused") { e.preventDefault(); togglePause(); }
+        return;
+      }
+      const keyMap = {
+        ArrowUp: "up", w: "up", W: "up",
+        ArrowDown: "down", s: "down", S: "down",
+        ArrowLeft: "left", a: "left", A: "left",
+        ArrowRight: "right", d: "right", D: "right"
+      };
+      if (keyMap[e.key]) { e.preventDefault(); queueDirection(keyMap[e.key]); }
+    });
+
+    document.querySelectorAll(".dpad-btn").forEach(btn => btn.addEventListener("click", () => queueDirection(btn.dataset.dir)));
+
+    let touchStartX = 0, touchStartY = 0;
+    canvasWrap.addEventListener("touchstart", (e) => {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    canvasWrap.addEventListener("touchend", (e) => {
+      if (status !== "running") return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) < 22 && Math.abs(dy) < 22) return;
+      queueDirection(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+    }, { passive: true });
+
+    startBtn.addEventListener("click", () => { if (status === "paused") togglePause(); else startGame(); });
+    pauseBtn.addEventListener("click", togglePause);
+    restartBtn.addEventListener("click", startGame);
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      writeStorage(STORAGE_SOUND_KEY, soundEnabled ? "1" : "0");
+      updateSoundButton();
+      if (soundEnabled) playTone(560, 0.06, "triangle");
+    });
+
+    document.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        tickMs = Number(btn.dataset.speed);
+        if (status === "running") startLoop();
+        showToast(`已切換速度：${btn.textContent}`);
+      });
+    });
+
+    wrapToggle.addEventListener("change", () => {
+      canvasWrap.classList.toggle("wrap-mode", wrapToggle.checked);
+      showToast(wrapToggle.checked ? "已開啟穿牆模式" : "已切回經典撞牆模式");
+    });
+
+    resetBestBtn.addEventListener("click", () => {
+      if (bestScore === 0) { showToast("目前沒有可清除的紀錄"); return; }
+      if (window.confirm("確定要清除歷史最高分紀錄嗎？")) {
+        bestScore = 0;
+        writeStorage(STORAGE_BEST_KEY, 0);
+        updateStats();
+        showToast("已清除最高分紀錄");
+      }
+    });
+
+    updateSoundButton();
+    initGame();
+  </script>
+</body>
+</html>

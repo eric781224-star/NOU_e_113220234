@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>井字棋對決｜懷舊街機群島</title>
+  <style>
+    /* =========================================
+       1. 配色變數與全域設定
+       ========================================= */
+    :root {
+      --bg: #070b16;
+      --panel: #10172b;
+      --surface: #0b1020;
+      --border: #253459;
+      --cyan: #00f5d4;
+      --pink: #ff4d9e;
+      --gold: #ffd166;
+      --text: #eef4ff;
+      --muted: #90a4cc;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(255, 77, 158, 0.14), transparent 38%),
+        radial-gradient(circle at 82% 88%, rgba(0, 245, 212, 0.12), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 14px 20px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 {
+      font-size: 1.45rem;
+      letter-spacing: 1.5px;
+      color: var(--pink);
+      text-shadow: 0 0 12px rgba(255, 77, 158, 0.45);
+    }
+
+    .nav-link, .icon-btn {
+      min-height: 38px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .nav-link:hover, .icon-btn:hover { border-color: var(--pink); }
+
+    /* =========================================
+       2. 電腦寬螢幕左右雙欄舞台
+       ========================================= */
+    .workspace {
+      flex: 1;
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 10px 20px 26px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) 360px;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .stage-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .turn-banner {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      padding: 10px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-weight: 800;
+      font-size: 1.04rem;
+      letter-spacing: 0.5px;
+    }
+
+    .board {
+      width: 100%;
+      max-width: min(520px, 64vh);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 18px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      font-size: clamp(2.6rem, 7vw, 4.4rem);
+      font-weight: 900;
+      color: var(--text);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .cell:hover:not(:disabled) { border-color: var(--pink); background: #141d36; }
+    .cell:active:not(:disabled) { transform: scale(0.96); }
+    .cell:disabled { cursor: default; }
+
+    .cell.mark-x { color: var(--pink); text-shadow: 0 0 18px rgba(255, 77, 158, 0.6); }
+    .cell.mark-o { color: var(--cyan); text-shadow: 0 0 18px rgba(0, 245, 212, 0.6); }
+    .cell.win {
+      border-color: var(--gold);
+      background: rgba(255, 209, 102, 0.15);
+      box-shadow: 0 0 22px rgba(255, 209, 102, 0.36);
+    }
+
+    /* 右側控制面板 */
+    .side-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-label { font-size: 0.8rem; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .seg-btn {
+      min-height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      border-color: var(--pink);
+      background: rgba(255, 77, 158, 0.18);
+      color: var(--text);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .stat-label { font-size: 0.74rem; color: var(--muted); }
+    .stat-val { font-size: 1.4rem; font-weight: 800; margin-top: 2px; }
+    .x-color { color: var(--pink); }
+    .o-color { color: var(--cyan); }
+    .d-color { color: var(--gold); }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--pink);
+      background: linear-gradient(135deg, rgba(255, 77, 158, 0.25), rgba(255, 77, 158, 0.08));
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn.secondary { border-color: var(--border); background: var(--surface); color: var(--muted); }
+    .btn.secondary:hover { border-color: var(--gold); color: var(--gold); }
+
+    .rules-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+
+    .rules-box summary { cursor: pointer; color: var(--text); font-weight: 700; }
+    .rules-box p { margin-top: 6px; }
+
+    /* =========================================
+       3. 手機版面（<= 860px）
+       ========================================= */
+    @media (max-width: 860px) {
+      .topbar { padding: 10px 12px 4px; }
+      .brand h1 { font-size: 1.15rem; }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        padding: 8px 12px 24px;
+        gap: 12px;
+      }
+
+      .stage-card { padding: 14px; border-radius: 18px; gap: 12px; }
+      .board { gap: 10px; max-width: 100%; }
+      .side-panel { padding: 14px; border-radius: 18px; gap: 12px; }
+      .mode-row { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .seg-btn { font-size: 0.78rem; padding: 0 4px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="nav-link" href="index.html">← 返回街機大廳</a>
+      <h1>井字棋對決</h1>
+    </div>
+    <button class="icon-btn" id="sound-btn" type="button" aria-pressed="true">音效：開</button>
+  </header>
+
+  <main class="workspace">
+    <section class="stage-card">
+      <div class="turn-banner" id="status" aria-live="polite">輪到玩家 X 下棋</div>
+      <div class="board" id="board" aria-label="井字棋棋盤"></div>
+    </section>
+
+    <aside class="side-panel">
+      <div>
+        <div class="panel-label">對戰模式</div>
+        <div class="mode-row" role="group" aria-label="遊戲模式">
+          <button class="seg-btn active" type="button" data-mode="easy">對戰 AI 一般</button>
+          <button class="seg-btn" type="button" data-mode="hard">對戰 AI 困難</button>
+          <button class="seg-btn" type="button" data-mode="pvp">雙人輪流</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel-label">累計戰績</div>
+        <section class="stats" aria-label="勝負統計">
+          <div class="stat-card">
+            <div class="stat-label" id="label-x">玩家 X 勝</div>
+            <div class="stat-val x-color" id="score-x">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">平手</div>
+            <div class="stat-val d-color" id="score-d">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label" id="label-o">AI (O) 勝</div>
+            <div class="stat-val o-color" id="score-o">0</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="restart-btn" type="button">重新開局</button>
+        <button class="btn secondary" id="reset-stats-btn" type="button">重置戰績</button>
+      </div>
+
+      <details class="rules-box" open>
+        <summary>規則與模式說明</summary>
+        <p>玩家 X 永遠先手，先連成三格直線、橫線或對角線者獲勝。「AI 困難」採用 Minimax 最佳演算法，幾乎不會犯錯；戰績自動保存於瀏覽器。</p>
+      </details>
+    </aside>
+  </main>
+
+  <script>
+    const STATS_KEY = "neon_ttt_stats_v1";
+    const WIN_LINES = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    if (window.innerWidth <= 860) {
+      const rb = document.querySelector(".rules-box");
+      if (rb) rb.open = false;
+    }
+
+    const boardEl = document.getElementById("board");
+    const statusEl = document.getElementById("status");
+    const scoreXEl = document.getElementById("score-x");
+    const scoreOEl = document.getElementById("score-o");
+    const scoreDEl = document.getElementById("score-d");
+    const labelOEl = document.getElementById("label-o");
+    const soundBtn = document.getElementById("sound-btn");
+
+    let mode = "easy";
+    let cells = Array(9).fill("");
+    let current = "X";
+    let locked = false;
+    let gameOver = false;
+    let winLine = [];
+    let soundOn = true;
+    let audioCtx = null;
+    let stats = loadStats();
+
+    function loadStats() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STATS_KEY) || "null");
+        if (parsed && typeof parsed.x === "number" && typeof parsed.o === "number" && typeof parsed.d === "number") return parsed;
+      } catch {}
+      return { x: 0, o: 0, d: 0 };
+    }
+
+    function saveStats() {
+      try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch {}
+    }
+
+    function playTone(freq, dur, type = "triangle") {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    function checkWinner(boardState) {
+      for (const line of WIN_LINES) {
+        const [a, b, c] = line;
+        if (boardState[a] && boardState[a] === boardState[b] && boardState[a] === boardState[c]) return { winner: boardState[a], line };
+      }
+      if (boardState.every(Boolean)) return { winner: "D", line: [] };
+      return null;
+    }
+
+    function emptyIndices(boardState) {
+      return boardState.map((v, i) => (v === "" ? i : -1)).filter(i => i !== -1);
+    }
+
+    function findBestEasyMove() {
+      const empties = emptyIndices(cells);
+      for (const mark of ["O", "X"]) {
+        for (const idx of empties) {
+          const copy = cells.slice();
+          copy[idx] = mark;
+          const res = checkWinner(copy);
+          if (res && res.winner === mark) return idx;
+        }
+      }
+      if (cells[4] === "" && Math.random() < 0.6) return 4;
+      return empties[Math.floor(Math.random() * empties.length)];
+    }
+
+    function minimax(state, isMax) {
+      const res = checkWinner(state);
+      if (res) return res.winner === "O" ? 10 : res.winner === "X" ? -10 : 0;
+      const empties = emptyIndices(state);
+      if (isMax) {
+        let best = -Infinity;
+        for (const idx of empties) { state[idx] = "O"; best = Math.max(best, minimax(state, false)); state[idx] = ""; }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const idx of empties) { state[idx] = "X"; best = Math.min(best, minimax(state, true)); state[idx] = ""; }
+        return best;
+      }
+    }
+
+    function findBestHardMove() {
+      let bestScore = -Infinity, bestMove = emptyIndices(cells)[0];
+      for (const idx of emptyIndices(cells)) {
+        cells[idx] = "O";
+        const score = minimax(cells, false);
+        cells[idx] = "";
+        if (score > bestScore) { bestScore = score; bestMove = idx; }
+      }
+      return bestMove;
+    }
+
+    function renderStats() {
+      scoreXEl.textContent = String(stats.x);
+      scoreOEl.textContent = String(stats.o);
+      scoreDEl.textContent = String(stats.d);
+      labelOEl.textContent = mode === "pvp" ? "玩家 O 勝" : "AI (O) 勝";
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = "";
+      cells.forEach((val, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cell";
+        if (val === "X") btn.classList.add("mark-x");
+        if (val === "O") btn.classList.add("mark-o");
+        if (winLine.includes(idx)) btn.classList.add("win");
+        btn.textContent = val;
+        btn.disabled = locked || gameOver || val !== "";
+        btn.setAttribute("aria-label", `第 ${idx + 1} 格 ${val || "空白"}`);
+        btn.addEventListener("click", () => handleMove(idx));
+        boardEl.appendChild(btn);
+      });
+    }
+
+    function finishRound(result) {
+      gameOver = true;
+      winLine = result.line;
+      if (result.winner === "X") { stats.x += 1; statusEl.textContent = "🎉 玩家 X 獲勝！"; playTone(720, 0.14); }
+      else if (result.winner === "O") { stats.o += 1; statusEl.textContent = mode === "pvp" ? "🎉 玩家 O 獲勝！" : "🤖 電腦 AI 獲勝！"; playTone(260, 0.22, "sawtooth"); }
+      else { stats.d += 1; statusEl.textContent = "🤝 雙方平手！"; playTone(440, 0.12); }
+      saveStats(); renderStats(); renderBoard();
+    }
+
+    function handleMove(idx) {
+      if (locked || gameOver || cells[idx] !== "") return;
+      cells[idx] = current;
+      playTone(current === "X" ? 520 : 390, 0.06);
+      const res = checkWinner(cells);
+      if (res) { finishRound(res); return; }
+
+      current = current === "X" ? "O" : "X";
+      if (mode !== "pvp" && current === "O") {
+        locked = true;
+        statusEl.textContent = "AI 思考中…";
+        renderBoard();
+        setTimeout(() => {
+          const aiIdx = mode === "hard" ? findBestHardMove() : findBestEasyMove();
+          locked = false;
+          if (typeof aiIdx === "number" && !gameOver) {
+            cells[aiIdx] = "O";
+            playTone(390, 0.06);
+            const aiRes = checkWinner(cells);
+            if (aiRes) { finishRound(aiRes); return; }
+            current = "X";
+            statusEl.textContent = "輪到玩家 X 下棋";
+            renderBoard();
+          }
+        }, 320);
+      } else {
+        statusEl.textContent = `輪到玩家 ${current} 下棋`;
+        renderBoard();
+      }
+    }
+
+    function restart() {
+      cells = Array(9).fill(""); current = "X"; locked = false; gameOver = false; winLine = [];
+      statusEl.textContent = "輪到玩家 X 下棋";
+      renderBoard();
+    }
+
+    document.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mode = btn.dataset.mode;
+        renderStats();
+        restart();
+      });
+    });
+
+    document.getElementById("restart-btn").addEventListener("click", restart);
+    document.getElementById("reset-stats-btn").addEventListener("click", () => {
+      if (window.confirm("確定要清空所有井字棋戰績嗎？")) {
+        stats = { x: 0, o: 0, d: 0 }; saveStats(); renderStats();
+      }
+    });
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? "音效：開" : "音效：關";
+      soundBtn.setAttribute("aria-pressed", String(soundOn));
+    });
+
+    renderStats();
+    renderBoard();
+  </script>
+</body>
+</html>
